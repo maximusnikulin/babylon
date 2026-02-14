@@ -1,3 +1,5 @@
 .env
 xray/logs/
 adguard/
+xray/config.json
+xray/dat/

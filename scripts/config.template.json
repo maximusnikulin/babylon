@@ -28,9 +28,9 @@
           "serverNames": [
             "www.microsoft.com"
           ],
-          "privateKey": "REALITY_PRIVATE_KEY",
+          "privateKey": "OCD-JGv_G4ADNAit25lbXF388Tfs27mzlWq3G0DP_lQ",
           "shortIds": [
-            "REALITY_SHORT_ID"
+            "2a6195a4"
           ]
         }
       },
@@ -70,13 +70,6 @@
         "outboundTag": "block",
         "ip": [
           "geoip:private"
-        ]
-      },
-      {
-        "type": "field",
-        "outboundTag": "direct",
-        "domain": [
-          "geosite:ru"
         ]
       },
       {

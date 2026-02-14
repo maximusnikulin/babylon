@@ -3,25 +3,22 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
+DAT_DIR="$PROJECT_DIR/xray/dat"
 LOG_FILE="/var/log/xray-geo-update.log"
-CONTAINER="xray"
 BASE_URL="https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download"
-TMPDIR=$(mktemp -d)
 
-trap "rm -rf $TMPDIR" EXIT
+mkdir -p "$DAT_DIR"
 
 echo "Downloading geoip.dat..."
-curl -sL -o "$TMPDIR/geoip.dat" "$BASE_URL/geoip.dat"
+curl -sL -o "$DAT_DIR/geoip.dat" "$BASE_URL/geoip.dat"
 
 echo "Downloading geosite.dat..."
-curl -sL -o "$TMPDIR/geosite.dat" "$BASE_URL/geosite.dat"
+curl -sL -o "$DAT_DIR/geosite.dat" "$BASE_URL/geosite.dat"
 
-echo "Copying to container..."
-docker cp "$TMPDIR/geoip.dat" "$CONTAINER:/usr/local/share/xray/geoip.dat"
-docker cp "$TMPDIR/geosite.dat" "$CONTAINER:/usr/local/share/xray/geosite.dat"
-
-# Restart xray
-docker compose -f "$PROJECT_DIR/docker-compose.yml" restart xray
+# Restart xray if running
+if docker ps --format '{{.Names}}' | grep -q '^xray$'; then
+    docker compose -f "$PROJECT_DIR/docker-compose.yml" restart xray
+fi
 
 # Log update
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] Geo databases updated successfully" | tee -a "$LOG_FILE"

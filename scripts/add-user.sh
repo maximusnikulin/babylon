@@ -38,6 +38,7 @@ docker compose -f "$PROJECT_DIR/docker-compose.yml" restart xray
 # Get server IP
 SERVER_IP=$(curl -s4 ifconfig.me)
 
+echo $SERVER_IP
 # Build VLESS link
 VLESS_LINK="vless://${UUID}@${SERVER_IP}:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.microsoft.com&fp=chrome&pbk=${REALITY_PUBLIC_KEY}&sid=${REALITY_SHORT_ID}&type=tcp#${USERNAME}"
 
