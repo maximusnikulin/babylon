@@ -62,7 +62,7 @@ docker compose up -d --build
 ```
 /app/scripts/          — скрипты и шаблон конфига
 /data/.env             — ключи (volume, персистентно)
-/etc/xray/config.json  — генерируется при старте
+/data/config.json       — генерируется при старте
 /usr/local/share/xray/ — geo-базы
 /var/log/xray/         — логи
 ```

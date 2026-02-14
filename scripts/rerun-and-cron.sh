@@ -10,7 +10,7 @@ systemctl enable docker
 echo "Setting up cron jobs..."
 
 # Build cron entries
-CRON_GEO="0 3 * * 0 ${SCRIPT_DIR}/update-geo.sh >> /var/log/xray-geo-update.log 2>&1"
+CRON_GEO="0 3 * * 0 docker exec xray /app/scripts/update-geo.sh >> /var/log/xray-geo-update.log 2>&1"
 CRON_LOG="0 0 * * * > ${PROJECT_DIR}/xray/logs/access.log"
 
 # Get existing crontab (ignore error if empty)
