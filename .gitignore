@@ -1,6 +1,3 @@
 .env
-xray/logs/
 adguard/
-xray/config.json
-xray/dat/
-xray-data
+3x-ui/

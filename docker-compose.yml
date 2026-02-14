@@ -1,13 +1,14 @@
 services:
-  xray:
-    build: .
-    container_name: xray
+  3x-ui:
+    image: ghcr.io/mhsanaei/3x-ui:latest
+    container_name: 3x-ui
     restart: always
     volumes:
-      - ./xray-data:/data
-      - ./xray/logs:/var/log/xray
+      - ./3x-ui/db:/etc/x-ui
+      - ./3x-ui/cert:/root/cert
     ports:
       - "443:443"
+      - "2053:2053"
     networks:
       - xray-net
 
@@ -53,9 +54,6 @@ services:
   #     - "9100:9100"
   #   networks:
   #     - xray-net
-
-volumes:
-  xray-data:
 
 networks:
   xray-net:
