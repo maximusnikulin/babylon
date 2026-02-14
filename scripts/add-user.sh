@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
+trap 'echo "[ERROR] add-user.sh failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 
-CONFIG="/etc/xray/config.json"
+CONFIG="/data/config.json"
 ENV_FILE="/data/.env"
 
 if [ -z "${1:-}" ]; then

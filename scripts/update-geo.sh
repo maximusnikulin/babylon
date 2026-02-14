@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+trap 'echo "[ERROR] update-geo.sh failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 
 GEO_DIR="/usr/local/share/xray"
 BASE_URL="https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download"

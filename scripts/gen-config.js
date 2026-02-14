@@ -3,7 +3,7 @@ const path = require('path');
 
 const TEMPLATE_FILE = path.join(__dirname, 'config.template.json');
 const ENV_FILE = '/data/.env';
-const CONFIG_FILE = '/etc/xray/config.json';
+const CONFIG_FILE = '/data/config.json';
 
 // Parse .env
 const env = {};

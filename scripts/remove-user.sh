@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
+trap 'echo "[ERROR] remove-user.sh failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 
-CONFIG="/etc/xray/config.json"
+CONFIG="/data/config.json"
 
 if [ -z "${1:-}" ]; then
     echo "Usage: $0 <username>"

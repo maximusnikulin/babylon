@@ -1,27 +1,28 @@
 #!/bin/bash
 set -euo pipefail
+trap 'echo "[ERROR] entrypoint.sh failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 
 ENV_FILE="/data/.env"
-CONFIG_FILE="/etc/xray/config.json"
+CONFIG_FILE="/data/config.json"
 GEO_DIR="/usr/local/share/xray"
 
-# --- 1. Initialize .env if missing ---
+# --- 1. Generate keys if .env missing or keys empty ---
 if [ ! -f "$ENV_FILE" ]; then
-    echo "[init] Creating $ENV_FILE from template..."
-    cp /app/.env.example "$ENV_FILE"
-fi
-
-# --- 2. Generate keys if empty ---
-source "$ENV_FILE"
-
-if [ -z "${REALITY_PRIVATE_KEY:-}" ] || [ -z "${REALITY_SHORT_ID:-}" ] || [ -z "${XRAY_UUID:-}" ]; then
-    echo "[init] Generating keys..."
+    echo "[init] First run, generating keys..."
     /app/scripts/gen-keys.sh
+else
+    source "$ENV_FILE"
+    if [ -z "${REALITY_PRIVATE_KEY:-}" ] || [ -z "${REALITY_SHORT_ID:-}" ] || [ -z "${XRAY_UUID:-}" ]; then
+        echo "[init] Keys missing, regenerating..."
+        /app/scripts/gen-keys.sh
+    fi
 fi
 
-# --- 3. Generate config.json ---
-echo "[init] Generating xray config..."
-node /app/scripts/gen-config.js
+# --- 2. Generate config.json if missing ---
+if [ ! -f "$CONFIG_FILE" ]; then
+    echo "[init] Generating xray config..."
+    node /app/scripts/gen-config.js
+fi
 
 # --- 4. Download geo databases if missing ---
 if [ ! -f "$GEO_DIR/geoip.dat" ] || [ ! -f "$GEO_DIR/geosite.dat" ]; then
