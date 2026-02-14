@@ -7,7 +7,6 @@ VPN-сервер на базе Xray (VLESS + Reality) в Docker для Ubuntu 24
 - **Xray** — VLESS + Reality на порту 443, маскировка под microsoft.com
 - **Nginx** — страница-заглушка на порту 80 для маскировки сервера
 - **AdGuard Home** — DNS-блокировка рекламы (порт 53, веб-панель на 3000)
-- **Node Exporter** — метрики хоста для мониторинга (порт 9100)
 
 ## Routing
 
@@ -15,12 +14,11 @@ VPN-сервер на базе Xray (VLESS + Reality) в Docker для Ubuntu 24
 |---|---|
 | Реклама (geosite:category-ads-all) | block |
 | Приватные IP (geoip:private) | block |
-| Российские сайты (geosite:ru, geoip:ru) | direct (напрямую) |
+| Российские IP (geoip:ru) | direct (напрямую) |
 | BitTorrent | block |
 | Остальное | через VPN |
 
 ## Быстрый старт
-
 
 ### 1. Клонировать и настроить
 
@@ -30,20 +28,21 @@ cd babylon
 cp .env.example .env
 ```
 
-### 2. Сгенерировать ключи
+### 2. Сгенерировать ключи и конфиг
 
 ```bash
-# Запустить скрипт для генерации ключей в env файл
+# Генерация Reality-ключей и UUID в .env
 ./scripts/gen-keys.sh
 
-# Запустить скрипт для генерации config.json по config.template.json
+# Генерация xray/config.json из шаблона
 node ./scripts/gen-config.js
+```
 
-### 3. Запустить все сервисы
+### 3. Скачать geo-базы и запустить
 
 ```bash
-## Обновление geo-баз
-./scripts/update-geo.sh && docker compose up -d
+./scripts/update-geo.sh
+docker compose up -d
 ```
 
 ### 4. Настроить cron и автозапуск
@@ -62,10 +61,20 @@ sudo ./scripts/rerun-and-cron.sh
 ./scripts/remove-user.sh username
 ```
 
-Автоматически выполняется каждое воскресенье в 03:00 (после настройки cron).
+## Скрипты
+
+| Скрипт | Описание |
+|---|---|
+| `gen-keys.sh` | Генерирует Reality-ключи и UUID, записывает в `.env` |
+| `gen-config.js` | Создаёт `xray/config.json` из `config.template.json` и `.env` |
+| `add-user.sh <name>` | Добавляет клиента в конфиг, выводит VLESS-ссылку |
+| `remove-user.sh <name>` | Удаляет клиента по email |
+| `update-geo.sh` | Скачивает geo-базы Loyalsoldier в `xray/dat/` |
+| `rerun-and-cron.sh` | Настраивает cron (geo-обновление, ротация логов) и автозапуск Docker |
 
 ## Требования
 
 - Ubuntu 24.04
 - Docker + Docker Compose
-- `jq`, `curl` на хосте
+- Node.js (для `gen-config.js`)
+- `jq`, `curl`, `openssl` на хосте
