@@ -28,9 +28,9 @@
           "serverNames": [
             "www.microsoft.com"
           ],
-          "privateKey": "OCD-JGv_G4ADNAit25lbXF388Tfs27mzlWq3G0DP_lQ",
+          "privateKey": "REALITY_PRIVATE_KEY",
           "shortIds": [
-            "2a6195a4"
+            "REALITY_SHORT_ID"
           ]
         }
       },

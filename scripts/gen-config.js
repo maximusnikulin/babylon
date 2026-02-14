@@ -1,10 +1,9 @@
 const fs = require('fs');
 const path = require('path');
-const configTemplate = require('./config.template.json')
 
-const PROJECT_DIR = path.resolve(__dirname, '..');
-const ENV_FILE = path.join(PROJECT_DIR, '.env');
-const CONFIG_FILE = path.join(PROJECT_DIR, 'xray', 'config.json');
+const TEMPLATE_FILE = path.join(__dirname, 'config.template.json');
+const ENV_FILE = '/data/.env';
+const CONFIG_FILE = '/etc/xray/config.json';
 
 // Parse .env
 const env = {};
@@ -19,11 +18,15 @@ const { REALITY_PRIVATE_KEY, REALITY_SHORT_ID } = env;
 
 if (!REALITY_PRIVATE_KEY || !REALITY_SHORT_ID) {
   console.error('Error: REALITY_PRIVATE_KEY and REALITY_SHORT_ID must be set in .env');
-  console.error('Run ./scripts/gen-keys.sh first');
+  console.error('Run gen-keys.sh first');
   process.exit(1);
 }
 
-const config = configTemplate;
+const config = JSON.parse(fs.readFileSync(TEMPLATE_FILE, 'utf-8'));
+
+// Substitute keys from .env into template
+config.inbounds[0].streamSettings.realitySettings.privateKey = REALITY_PRIVATE_KEY;
+config.inbounds[0].streamSettings.realitySettings.shortIds = [REALITY_SHORT_ID];
 
 // Preserve existing clients if config already exists
 if (fs.existsSync(CONFIG_FILE)) {

@@ -1,17 +1,15 @@
 services:
   xray:
-    image: teddysun/xray:latest
+    build: .
     container_name: xray
     restart: always
-    env_file: .env
     cap_add:
       - NET_ADMIN
     sysctls:
       - net.ipv4.ip_forward=1
     volumes:
-      - ./xray/config.json:/etc/xray/config.json:ro
+      - xray-data:/data
       - ./xray/logs:/var/log/xray
-      - ./xray/dat:/usr/local/share/xray
     ports:
       - "443:443"
     networks:
@@ -59,6 +57,9 @@ services:
   #     - "9100:9100"
   #   networks:
   #     - xray-net
+
+volumes:
+  xray-data:
 
 networks:
   xray-net:

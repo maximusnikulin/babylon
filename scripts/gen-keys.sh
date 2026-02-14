@@ -1,21 +1,18 @@
 #!/bin/bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-ENV_FILE="$PROJECT_DIR/.env"
-IMAGE="teddysun/xray:latest"
+ENV_FILE="/data/.env"
 
 echo "Generating Reality keys..."
-KEYS=$(docker run --rm "$IMAGE" xray x25519)
-PRIVATE_KEY=$(echo "$KEYS" | grep 'PrivateKey:' | awk '{print $2}')
-PUBLIC_KEY=$(echo "$KEYS" | grep 'Password:' | awk '{print $2}')
+KEYS=$(xray x25519)
+PRIVATE_KEY=$(echo "$KEYS" | grep 'Private key:' | awk '{print $3}')
+PUBLIC_KEY=$(echo "$KEYS" | grep 'Public key:' | awk '{print $3}')
 SHORT_ID=$(openssl rand -hex 4)
 
 echo "Generating UUID..."
-UUID=$(docker run --rm "$IMAGE" xray uuid)
+UUID=$(xray uuid)
 
-# Update .env (compatible with both macOS and Linux sed)
+# Update .env
 update_env() {
     local key="$1" value="$2"
     local tmp="${ENV_FILE}.tmp"
@@ -28,7 +25,7 @@ update_env "REALITY_SHORT_ID" "$SHORT_ID"
 update_env "XRAY_UUID" "$UUID"
 
 echo ""
-echo "Keys written to .env:"
+echo "Keys written to $ENV_FILE:"
 echo "  REALITY_PRIVATE_KEY=$PRIVATE_KEY"
 echo "  REALITY_PUBLIC_KEY=$PUBLIC_KEY"
 echo "  REALITY_SHORT_ID=$SHORT_ID"

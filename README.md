@@ -20,61 +20,53 @@ VPN-сервер на базе Xray (VLESS + Reality) в Docker для Ubuntu 24
 
 ## Быстрый старт
 
-### 1. Клонировать и настроить
-
 ```bash
 git clone git@github.com:maximusnikulin/babylon.git
 cd babylon
-cp .env.example .env
-```
-
-### 2. Сгенерировать ключи и конфиг
-
-```bash
-# Генерация Reality-ключей и UUID в .env
-./scripts/gen-keys.sh
-
-# Генерация xray/config.json из шаблона
-node ./scripts/gen-config.js
-```
-
-### 3. Скачать geo-базы и запустить
-
-```bash
-./scripts/update-geo.sh
 docker compose up -d
 ```
 
-### 4. Настроить cron и автозапуск
-
-```bash
-sudo ./scripts/rerun-and-cron.sh
-```
+При первом запуске контейнер автоматически:
+1. Сгенерирует Reality-ключи и UUID
+2. Создаст конфиг Xray из шаблона
+3. Скачает geo-базы (geoip.dat, geosite.dat)
 
 ## Управление пользователями
 
 ```bash
 # Добавить пользователя (выведет VLESS-ссылку для подключения)
-./scripts/add-user.sh username
+docker exec xray /app/scripts/add-user.sh username
 
 # Удалить пользователя
-./scripts/remove-user.sh username
+docker exec xray /app/scripts/remove-user.sh username
 ```
 
-## Скрипты
+## Полезные команды
 
-| Скрипт | Описание |
-|---|---|
-| `gen-keys.sh` | Генерирует Reality-ключи и UUID, записывает в `.env` |
-| `gen-config.js` | Создаёт `xray/config.json` из `config.template.json` и `.env` |
-| `add-user.sh <name>` | Добавляет клиента в конфиг, выводит VLESS-ссылку |
-| `remove-user.sh <name>` | Удаляет клиента по email |
-| `update-geo.sh` | Скачивает geo-базы Loyalsoldier в `xray/dat/` |
-| `rerun-and-cron.sh` | Настраивает cron (geo-обновление, ротация логов) и автозапуск Docker |
+```bash
+# Посмотреть ключи
+docker exec xray cat /data/.env
+
+# Посмотреть конфиг
+docker exec xray cat /etc/xray/config.json
+
+# Обновить geo-базы вручную
+docker exec xray /app/scripts/update-geo.sh
+
+# Пересобрать и перезапустить
+docker compose up -d --build
+```
+
+## Структура контейнера
+
+```
+/app/scripts/          — скрипты и шаблон конфига
+/data/.env             — ключи (volume, персистентно)
+/etc/xray/config.json  — генерируется при старте
+/usr/local/share/xray/ — geo-базы
+/var/log/xray/         — логи
+```
 
 ## Требования
 
-- Ubuntu 24.04
 - Docker + Docker Compose
-- Node.js (для `gen-config.js`)
-- `jq`, `curl`, `openssl` на хосте
