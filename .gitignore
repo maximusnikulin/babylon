@@ -1,3 +1,4 @@
 .env
+.env.node
 adguard/
-3x-ui/
+nginx/cert/

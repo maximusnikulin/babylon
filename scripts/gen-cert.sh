@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Генерация самоподписанного сертификата для 3X-UI панели
+# Генерация самоподписанного сертификата для HTTPS панели (nginx)
 # Использование: ./scripts/gen-cert.sh [IP]
 # Если IP не указан, определяется автоматически
 
@@ -16,7 +16,8 @@ else
   fi
   echo "Найден IP: $IP"
 fi
-CERT_DIR="$(cd "$(dirname "$0")/.." && pwd)/3x-ui/cert"
+
+CERT_DIR="$(cd "$(dirname "$0")/.." && pwd)/nginx/cert"
 
 mkdir -p "$CERT_DIR"
 
@@ -41,7 +42,4 @@ echo "  Ключ:        $CERT_DIR/server.key"
 echo "  Сертификат:  $CERT_DIR/server.crt"
 echo "  Срок:        10 лет"
 echo ""
-echo "В панели 3X-UI (Settings → Panel Configuration):"
-echo "  Panel Cert File Path:  /root/cert/server.crt"
-echo "  Panel Key File Path:   /root/cert/server.key"
-echo "  Перезапустить панель после сохранения"
+echo "Панель будет доступна по https://$IP:2053"

@@ -1,60 +1,123 @@
-services:
-  3x-ui:
-    image: ghcr.io/mhsanaei/3x-ui:latest
-    container_name: 3x-ui
-    restart: always
-    volumes:
-      - ./3x-ui/db:/etc/x-ui
-      - ./3x-ui/cert:/root/cert
-    ports:
-      - "443:443"
-      - "2053:2053"
-    networks:
-      - xray-net
+x-common: &common
+  restart: always
+  networks:
+    - app-network
 
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: 100m
+      max-file: "5"
+
+services:
+  remnawave:
+    image: remnawave/backend:2
+    container_name: remnawave
+    hostname: remnawave
+    <<: [*common, *logging]
+    env_file: .env
+    ports:
+      - "127.0.0.1:3000:${APP_PORT:-3000}"
+      - "127.0.0.1:3001:${METRICS_PORT:-3001}"
+    ulimits:
+      nofile:
+        soft: 1048576
+        hard: 1048576
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:${METRICS_PORT:-3001}/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      remnawave-db:
+        condition: service_healthy
+      remnawave-redis:
+        condition: service_healthy
+
+  remnawave-db:
+    image: postgres:17.6
+    container_name: remnawave-db
+    hostname: remnawave-db
+    <<: [*common, *logging]
+    env_file: .env
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+      - POSTGRES_DB=${POSTGRES_DB:-postgres}
+      - TZ=UTC
+    volumes:
+      - remnawave-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 10s
+      retries: 3
+
+  remnawave-redis:
+    image: valkey/valkey:8.1-alpine
+    container_name: remnawave-redis
+    hostname: remnawave-redis
+    <<: [*common, *logging]
+    command: >
+      valkey-server
+      --save ""
+      --appendonly no
+      --maxmemory-policy noeviction
+      --loglevel warning
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 3
+
+  remnawave-node:
+    image: remnawave/node:latest
+    container_name: remnawave-node
+    hostname: remnawave-node
+    restart: always
+    network_mode: host
+    <<: *logging
+    profiles:
+      - node
+    env_file: .env.node
+    ulimits:
+      nofile:
+        soft: 1048576
+        hard: 1048576
+    volumes:
+      - /var/log/remnanode:/var/log/remnanode
+      
   nginx:
     image: nginx:alpine
     container_name: nginx
-    restart: always
+    <<: *common
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/cert:/etc/nginx/cert:ro
     ports:
       - "80:80"
-    networks:
-      - xray-net
+      - "2053:2053"
 
   adguardhome:
     image: adguard/adguardhome:latest
     container_name: adguardhome
-    restart: always
+    <<: *common
     volumes:
       - ./adguard/work:/opt/adguardhome/work
       - ./adguard/conf:/opt/adguardhome/conf
     ports:
       - "53:53/tcp"
       - "53:53/udp"
-      - "3000:3000"
-    networks:
-      - xray-net
-
-  # node-exporter:
-  #   image: prom/node-exporter:latest
-  #   container_name: node-exporter
-  #   restart: always
-  #   volumes:
-  #     - /proc:/host/proc:ro
-  #     - /sys:/host/sys:ro
-  #     - /:/rootfs:ro
-  #   command:
-  #     - "--path.procfs=/host/proc"
-  #     - "--path.sysfs=/host/sys"
-  #     - "--path.rootfs=/rootfs"
-  #     - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)"
-  #   ports:
-  #     - "9100:9100"
-  #   networks:
-  #     - xray-net
+      - "3080:3000"
 
 networks:
-  xray-net:
+  app-network:
+    name: app-network
     driver: bridge
+
+volumes:
+  remnawave-db-data:
+    name: remnawave-db-data
+    driver: local
