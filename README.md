@@ -6,8 +6,7 @@ VPN-сервер на базе Remnawave (Xray с веб-панелью) в Dock
 
 - **Remnawave** — панель управления Xray: VLESS + Reality, управление пользователями, мониторинг
 - **Remnawave Node** — Xray-core, обрабатывает VPN-трафик на порту 443
-- **Nginx** — HTTPS reverse proxy для панели (порт 2053) + заглушка на порту 80
-- **AdGuard Home** — DNS-блокировка рекламы (порт 53, веб-панель на 3080)
+- **Nginx** — HTTPS reverse proxy для панели на порту 443
 
 ## Быстрый старт
 
@@ -18,8 +17,10 @@ cd babylon
 # 1. Сгенерировать .env с рандомными секретами
 ./scripts/gen-env.sh
 
-# 2. Сгенерировать самоподписанный сертификат для HTTPS
-./scripts/gen-cert.sh            # IP определится автоматически
+# 2. Положить SSL-сертификаты
+mkdir -p nginx-data/cert
+cp /path/to/fullchain.pem nginx-data/cert/fullchain.pem
+cp /path/to/privkey.key   nginx-data/cert/privkey.key
 
 # 3. Запустить
 docker compose up -d
@@ -27,7 +28,7 @@ docker compose up -d
 
 ## Настройка после запуска
 
-1. Открыть панель: `https://<IP>:2053`
+1. Открыть панель: `https://<IP>`
 2. Войти с дефолтными кредами: `admin` / `admin`
 3. **Сменить пароль**
 4. Добавить node (Nodes → Management → +):
@@ -40,7 +41,7 @@ docker compose up -d
 
 ## Управление
 
-Всё управление через веб-панель (`https://<IP>:2053`):
+Всё управление через веб-панель (`https://<IP>`):
 - Добавление/удаление пользователей и подписок
 - Настройка протоколов и routing
 - Мониторинг трафика и нод
@@ -50,12 +51,28 @@ docker compose up -d
 
 | Порт | Сервис | Описание |
 |------|--------|----------|
-| 443 | remnawave-node | Xray VPN-трафик |
-| 2053 | nginx → remnawave | Панель управления (HTTPS) |
-| 80 | nginx | Страница-заглушка |
-| 53 | adguardhome | DNS |
-| 3080 | adguardhome | Веб-панель AdGuard |
+| 443 | remnawave-nginx → remnawave | Панель управления (HTTPS) |
+| 443 | remnawave-node | Xray VPN-трафик (профиль `node`) |
+
+## Структура
+
+```
+babylon/
+├── docker-compose.yml
+├── .env.sample                  # шаблон переменных окружения
+├── nginx-data/
+│   ├── nginx.conf               # HTTPS reverse proxy конфиг
+│   └── cert/                    # SSL-сертификаты (в .gitignore)
+│       ├── fullchain.pem
+│       └── privkey.key
+└── scripts/
+    ├── gen-env.sh               # генерация .env с рандомными секретами
+    ├── gen-cert.sh              # генерация самоподписанного сертификата
+    ├── update-geo.sh            # скачать geoip.dat/geosite.dat
+    └── rerun-and-cron.sh        # настройка cron на хосте
+```
 
 ## Требования
 
 - Docker + Docker Compose
+- SSL-сертификат (Let's Encrypt или самоподписанный через `./scripts/gen-cert.sh`)

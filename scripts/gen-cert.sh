@@ -17,7 +17,7 @@ else
   echo "Найден IP: $IP"
 fi
 
-CERT_DIR="$(cd "$(dirname "$0")/.." && pwd)/nginx/cert"
+CERT_DIR="$(cd "$(dirname "$0")/.." && pwd)/nginx-data/cert"
 
 mkdir -p "$CERT_DIR"
 
@@ -42,4 +42,4 @@ echo "  Ключ:        $CERT_DIR/server.key"
 echo "  Сертификат:  $CERT_DIR/server.crt"
 echo "  Срок:        10 лет"
 echo ""
-echo "Панель будет доступна по https://$IP:2053"
+echo "Панель будет доступна по https://$IP:443"
