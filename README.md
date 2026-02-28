@@ -65,7 +65,7 @@ babylon/
 │       └── privkey.key
 └── scripts/
     ├── gen-env.sh               # генерация .env с рандомными секретами
-    ├── gen-cert.sh              # генерация самоподписанного сертификата
+    ├── gen-cert.sh              # выпуск Let's Encrypt сертификата через acme.sh
     ├── update-geo.sh            # скачать geoip.dat/geosite.dat
     └── rerun-and-cron.sh        # настройка cron на хосте
 ```
@@ -78,12 +78,11 @@ babylon/
 ./scripts/gen-cert.sh rmnw.panel.mooo.com
 ```
 
-Скрипт спросит домен интерактивно, если не передать его аргументом. Результат — `nginx-data/cert/fullchain.pem` и `nginx-data/cert/privkey.key`.
+Скрипт запросит домен и email интерактивно, если не передать домен аргументом. Если `acme.sh` не установлен — установится автоматически. Результат — `nginx-data/cert/fullchain.pem` и `nginx-data/cert/privkey.key`.
 
 > Порт 8443 должен быть открыт на время выпуска сертификата.
 
 ## Требования
 
 - Docker + Docker Compose
-- [acme.sh](https://github.com/acmesh-official/acme.sh)
 - Домен, указывающий на IP сервера
