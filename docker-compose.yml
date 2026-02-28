@@ -17,7 +17,6 @@ services:
     container_name: remnawave
     hostname: remnawave
     <<: [*common, *logging]
-    env_file: .env
     ports:
       - "3000:${APP_PORT:-3000}"
       - "3001:${METRICS_PORT:-3001}"
@@ -85,23 +84,6 @@ services:
       - "0.0.0.0:443:443"
     depends_on:
       - remnawave
-
-  remnawave-node:
-    image: remnawave/node:latest
-    container_name: remnawave-node
-    hostname: remnawave-node
-    restart: always
-    network_mode: host
-    <<: *logging
-    profiles:
-      - node
-    env_file: .env.node
-    ulimits:
-      nofile:
-        soft: 1048576
-        hard: 1048576
-    volumes:
-      - /var/log/remnanode:/var/log/remnanode
 
 networks:
   app-network:
