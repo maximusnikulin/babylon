@@ -83,8 +83,6 @@ services:
     restart: always
     ports:
       - "0.0.0.0:443:443"
-    networks:
-      - remnawave-network
     depends_on:
       - remnawave
 
@@ -109,10 +107,6 @@ networks:
   app-network:
     name: app-network
     driver: bridge
-  remnawave-network:
-    name: remnawave-network
-    driver: bridge
-    external: true
 
 volumes:
   remnawave-db-data:
