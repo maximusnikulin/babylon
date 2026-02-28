@@ -7,6 +7,7 @@ set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CERT_DIR="$PROJECT_DIR/nginx-data/cert"
 
+# Домен
 if [ -n "${1:-}" ]; then
   DOMAIN="$1"
 else
@@ -16,6 +17,22 @@ fi
 if [ -z "$DOMAIN" ]; then
   echo "Ошибка: домен не указан"
   exit 1
+fi
+
+# Email
+read -rp "Введите email для acme.sh: " EMAIL
+
+if [ -z "$EMAIL" ]; then
+  echo "Ошибка: email не указан"
+  exit 1
+fi
+
+# Установка acme.sh если не найден
+if ! command -v acme.sh &>/dev/null; then
+  echo "acme.sh не найден, устанавливаю..."
+  curl https://get.acme.sh | sh -s email="$EMAIL"
+  # shellcheck source=/dev/null
+  source ~/.bashrc
 fi
 
 mkdir -p "$CERT_DIR"
