@@ -31,9 +31,9 @@ docker compose up -d
 3. **Сменить пароль**
 4. Добавить node (Nodes → Management → +):
    - Указать адрес сервера и порт
-   - Панель сгенерирует конфигурацию ноды
-   - Сохранить переменные `SECRET_KEY` и `NODE_PORT` в файл `.env.node` в корне проекта
-   - Запустить ноду: `docker compose --profile node up -d`
+   - Панель сгенерирует docker-compose конфигурацию ноды
+   - Скопировать содержимое и запустить `./scripts/gen-node.sh` — создаст `~/remnawave-node/docker-compose.yml`
+   - Запустить ноду: `cd ~/remnawave-node && docker compose up -d`
 5. Создать inbound (VLESS + Reality) через панель
 6. Добавить пользователей и получить ссылки для подключения
 
@@ -66,6 +66,7 @@ babylon/
 └── scripts/
     ├── gen-env.sh               # генерация .env с рандомными секретами
     ├── gen-cert.sh              # выпуск Let's Encrypt сертификата через acme.sh
+    ├── gen-node.sh              # создание ~/remnawave-node/docker-compose.yml для ноды
     ├── update-geo.sh            # скачать geoip.dat/geosite.dat
     └── rerun-and-cron.sh        # настройка cron на хосте
 ```
