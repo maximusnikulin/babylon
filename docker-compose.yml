@@ -25,7 +25,8 @@ services:
         soft: 1048576
         hard: 1048576
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:${METRICS_PORT:-3001}/health"]
+      test:
+        ["CMD-SHELL", "curl -f http://localhost:${METRICS_PORT:-3001}/health"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -88,7 +89,7 @@ services:
         hard: 1048576
     volumes:
       - /var/log/remnanode:/var/log/remnanode
-      
+
   nginx:
     image: nginx:alpine
     container_name: nginx
@@ -99,18 +100,6 @@ services:
     ports:
       - "80:80"
       - "2053:2053"
-
-  adguardhome:
-    image: adguard/adguardhome:latest
-    container_name: adguardhome
-    <<: *common
-    volumes:
-      - ./adguard/work:/opt/adguardhome/work
-      - ./adguard/conf:/opt/adguardhome/conf
-    ports:
-      - "53:53/tcp"
-      - "53:53/udp"
-      - "3080:3000"
 
 networks:
   app-network:
