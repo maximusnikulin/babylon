@@ -1,45 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Генерация самоподписанного сертификата для HTTPS панели (nginx)
-# Использование: ./scripts/gen-cert.sh [IP]
-# Если IP не указан, определяется автоматически
+# Выпуск сертификата через acme.sh (ALPN challenge, порт 8443)
+# Использование: ./scripts/gen-cert.sh [домен]
+
+PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+CERT_DIR="$PROJECT_DIR/nginx-data/cert"
 
 if [ -n "${1:-}" ]; then
-  IP="$1"
+  DOMAIN="$1"
 else
-  echo "Определяю внешний IP..."
-  IP="$(curl -s4 ifconfig.me)"
-  if [ -z "$IP" ]; then
-    echo "Не удалось определить IP. Укажите вручную: $0 <IP>"
-    exit 1
-  fi
-  echo "Найден IP: $IP"
+  read -rp "Введите домен (например: rmnw.panel.mooo.com): " DOMAIN
 fi
 
-CERT_DIR="$(cd "$(dirname "$0")/.." && pwd)/nginx-data/cert"
+if [ -z "$DOMAIN" ]; then
+  echo "Ошибка: домен не указан"
+  exit 1
+fi
 
 mkdir -p "$CERT_DIR"
 
-if [ -f "$CERT_DIR/server.crt" ] && [ -f "$CERT_DIR/server.key" ]; then
-  echo "Сертификат уже существует в $CERT_DIR"
-  echo "Удалите файлы server.crt и server.key если хотите перегенерировать"
-  exit 0
-fi
+echo "Выпуск сертификата для домена: $DOMAIN"
 
-echo "Генерация сертификата для IP: $IP"
-
-openssl req -x509 -newkey rsa:2048 -nodes \
-  -keyout "$CERT_DIR/server.key" \
-  -out "$CERT_DIR/server.crt" \
-  -days 3650 \
-  -subj "/CN=$IP" \
-  -addext "subjectAltName=IP:$IP"
+acme.sh --issue --standalone \
+  -d "$DOMAIN" \
+  --key-file "$CERT_DIR/privkey.key" \
+  --fullchain-file "$CERT_DIR/fullchain.pem" \
+  --alpn \
+  --tlsport 8443
 
 echo ""
 echo "Сертификат создан:"
-echo "  Ключ:        $CERT_DIR/server.key"
-echo "  Сертификат:  $CERT_DIR/server.crt"
-echo "  Срок:        10 лет"
+echo "  Ключ:        $CERT_DIR/privkey.key"
+echo "  Сертификат:  $CERT_DIR/fullchain.pem"
 echo ""
-echo "Панель будет доступна по https://$IP:443"
+echo "Панель будет доступна по https://$DOMAIN"
