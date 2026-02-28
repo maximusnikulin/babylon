@@ -5,7 +5,6 @@ VPN-сервер на базе Remnawave (Xray с веб-панелью) в Dock
 ## Что внутри
 
 - **Remnawave** — панель управления Xray: VLESS + Reality, управление пользователями, мониторинг
-- **Remnawave Node** — Xray-core, обрабатывает VPN-трафик на порту 443
 - **Nginx** — HTTPS reverse proxy для панели на порту 443
 
 ## Быстрый старт
@@ -50,7 +49,6 @@ docker compose up -d
 | Порт | Сервис | Описание |
 |------|--------|----------|
 | 443 | remnawave-nginx → remnawave | Панель управления (HTTPS) |
-| 443 | remnawave-node | Xray VPN-трафик (профиль `node`) |
 
 ## Структура
 
@@ -67,7 +65,7 @@ babylon/
     ├── gen-env.sh               # генерация .env с рандомными секретами
     ├── gen-cert.sh              # выпуск Let's Encrypt сертификата через acme.sh
     ├── gen-node.sh              # создание ~/remnawave-node/docker-compose.yml для ноды
-    ├── update-geo.sh            # скачать geoip.dat/geosite.dat
+    ├── update-geo.sh            # скачать geoip.dat/geosite.dat в geo-data/
     └── rerun-and-cron.sh        # настройка cron на хосте
 ```
 
