@@ -18,7 +18,7 @@ cd babylon
 ./scripts/gen-env.sh
 
 # 2. Выпустить SSL-сертификат через acme.sh
-./scripts/gen-cert.sh rmnw.panel.mooo.com
+./scripts/gen-cert.sh
 
 # 3. Запустить
 docker compose up -d
@@ -75,10 +75,11 @@ babylon/
 Сертификат выпускается через [acme.sh](https://github.com/acmesh-official/acme.sh) с ALPN-challenge на порту 8443:
 
 ```bash
-./scripts/gen-cert.sh rmnw.panel.mooo.com
+./scripts/gen-cert.sh        # выпустить сертификат
+./scripts/gen-cert.sh -f     # принудительно перевыпустить
 ```
 
-Скрипт запросит домен и email интерактивно, если не передать домен аргументом. Если `acme.sh` не установлен — установится автоматически. Результат — `nginx-data/cert/fullchain.pem` и `nginx-data/cert/privkey.key`.
+Скрипт запросит домен и email интерактивно. Если `acme.sh` не установлен — установится автоматически. Результат — `nginx-data/cert/fullchain.pem` и `nginx-data/cert/privkey.key`.
 
 > Порт 8443 должен быть открыт на время выпуска сертификата.
 
