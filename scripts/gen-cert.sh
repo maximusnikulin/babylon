@@ -27,19 +27,19 @@ if [ -z "$EMAIL" ]; then
   exit 1
 fi
 
-ACME="${HOME}/.acme.sh/acme.sh"
-
 # Установка acme.sh если не найден
-if [ ! -f "$ACME" ]; then
+if ! command -v acme.sh &>/dev/null; then
   echo "acme.sh не найден, устанавливаю..."
   curl https://get.acme.sh | sh -s email="$EMAIL"
+  # Добавляем в PATH текущего сеанса (bashrc обновится для новых сессий)
+  export PATH="${HOME}/.acme.sh:$PATH"
 fi
 
 mkdir -p "$CERT_DIR"
 
 echo "Выпуск сертификата для домена: $DOMAIN"
 
-"$ACME" --issue --standalone \
+acme.sh --issue --standalone \
   -d "$DOMAIN" \
   --key-file "$CERT_DIR/privkey.key" \
   --fullchain-file "$CERT_DIR/fullchain.pem" \
