@@ -19,8 +19,8 @@ services:
     <<: [*common, *logging]
     env_file: .env
     ports:
-      - "127.0.0.1:3000:${APP_PORT:-3000}"
-      - "127.0.0.1:3001:${METRICS_PORT:-3001}"
+      - "3000:${APP_PORT:-3000}"
+      - "3001:${METRICS_PORT:-3001}"
     ulimits:
       nofile:
         soft: 1048576
@@ -45,9 +45,6 @@ services:
     <<: [*common, *logging]
     env_file: .env
     environment:
-      - POSTGRES_USER=${POSTGRES_USER:-postgres}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
-      - POSTGRES_DB=${POSTGRES_DB:-postgres}
       - TZ=UTC
     volumes:
       - remnawave-db-data:/var/lib/postgresql/data
@@ -73,6 +70,20 @@ services:
       interval: 3s
       timeout: 3s
       retries: 3
+
+  remnawave-nginx:
+    image: nginx:alpine
+    container_name: remnawave-nginx
+    hostname: remnawave-nginx
+    <<: [*common, *logging]
+    ports:
+      - "80:80"
+      - "2053:2053"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/cert:/etc/nginx/cert:ro
+    depends_on:
+      - remnawave
 
   remnawave-node:
     image: remnawave/node:latest
