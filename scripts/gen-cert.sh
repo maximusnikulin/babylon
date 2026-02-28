@@ -68,4 +68,4 @@ if [ -f "$NGINX_CONF" ]; then
 fi
 
 echo ""
-echo "Панель будет доступна по https://$DOMAIN"
+echo "Панель будет доступна по https://$DOMAIN:2053"
