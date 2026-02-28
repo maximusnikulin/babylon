@@ -1,5 +1,6 @@
 x-common: &common
   restart: always
+  env_file: .env
   networks:
     - app-network
 
@@ -89,17 +90,6 @@ services:
         hard: 1048576
     volumes:
       - /var/log/remnanode:/var/log/remnanode
-
-  nginx:
-    image: nginx:alpine
-    container_name: nginx
-    <<: *common
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/cert:/etc/nginx/cert:ro
-    ports:
-      - "80:80"
-      - "2053:2053"
 
 networks:
   app-network:
