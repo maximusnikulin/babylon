@@ -2,17 +2,21 @@
 set -euo pipefail
 
 # Выпуск сертификата через acme.sh (ALPN challenge, порт 8443)
-# Использование: ./scripts/gen-cert.sh [домен]
+# Использование: ./scripts/gen-cert.sh [-f]
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CERT_DIR="$PROJECT_DIR/nginx-data/cert"
 
+FORCE=false
+while getopts "f" opt; do
+  case $opt in
+    f) FORCE=true ;;
+    *) echo "Usage: $0 [-f]"; exit 1 ;;
+  esac
+done
+
 # Домен
-if [ -n "${1:-}" ]; then
-  DOMAIN="$1"
-else
-  read -rp "Введите домен (например: rmnw.panel.mooo.com): " DOMAIN
-fi
+read -rp "Введите домен (например: rmnw.panel.mooo.com): " DOMAIN
 
 if [ -z "$DOMAIN" ]; then
   echo "Ошибка: домен не указан"
@@ -44,6 +48,7 @@ acme.sh --issue --standalone \
   --key-file "$CERT_DIR/privkey.key" \
   --fullchain-file "$CERT_DIR/fullchain.pem" \
   --alpn \
+  $( [ "$FORCE" = true ] && echo "--force" ) \
   --tlsport 8443
 
 echo ""
