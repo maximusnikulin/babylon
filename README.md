@@ -17,10 +17,8 @@ cd babylon
 # 1. Сгенерировать .env с рандомными секретами
 ./scripts/gen-env.sh
 
-# 2. Положить SSL-сертификаты
-mkdir -p nginx-data/cert
-cp /path/to/fullchain.pem nginx-data/cert/fullchain.pem
-cp /path/to/privkey.key   nginx-data/cert/privkey.key
+# 2. Выпустить SSL-сертификат через acme.sh
+./scripts/gen-cert.sh rmnw.panel.mooo.com
 
 # 3. Запустить
 docker compose up -d
@@ -72,7 +70,20 @@ babylon/
     └── rerun-and-cron.sh        # настройка cron на хосте
 ```
 
+## SSL-сертификат
+
+Сертификат выпускается через [acme.sh](https://github.com/acmesh-official/acme.sh) с ALPN-challenge на порту 8443:
+
+```bash
+./scripts/gen-cert.sh rmnw.panel.mooo.com
+```
+
+Скрипт спросит домен интерактивно, если не передать его аргументом. Результат — `nginx-data/cert/fullchain.pem` и `nginx-data/cert/privkey.key`.
+
+> Порт 8443 должен быть открыт на время выпуска сертификата.
+
 ## Требования
 
 - Docker + Docker Compose
-- SSL-сертификат (Let's Encrypt или самоподписанный через `./scripts/gen-cert.sh`)
+- [acme.sh](https://github.com/acmesh-official/acme.sh)
+- Домен, указывающий на IP сервера
