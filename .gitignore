@@ -1,4 +1,5 @@
 .env
 .env.node
 adguard/
-nginx/cert/
+nginx-data/cert/
+nginx-data/sub-cert/
