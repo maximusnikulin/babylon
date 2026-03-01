@@ -38,18 +38,21 @@ if [ -z "$EMAIL" ]; then
   exit 1
 fi
 
-# Определяем папку: предлагаем префикс если сертификаты уже есть
-CERT_DIR="$CERT_BASE"
+mkdir -p "$CERT_BASE"
+
+# Определяем имена файлов: предлагаем префикс если сертификаты уже есть
+KEY_FILE="$CERT_BASE/privkey.key"
+CERT_FILE="$CERT_BASE/fullchain.pem"
+
 if [ -f "$CERT_BASE/fullchain.pem" ] || [ -f "$CERT_BASE/privkey.key" ]; then
   echo ""
   echo "В $CERT_BASE уже есть сертификаты."
-  read -rp "Введите префикс для подпапки (например: $DOMAIN): " PREFIX
+  read -rp "Введите префикс для имён файлов (например: $DOMAIN): " PREFIX
   if [ -n "$PREFIX" ]; then
-    CERT_DIR="$CERT_BASE/$PREFIX"
+    KEY_FILE="$CERT_BASE/${PREFIX}.privkey.key"
+    CERT_FILE="$CERT_BASE/${PREFIX}.fullchain.pem"
   fi
 fi
-
-mkdir -p "$CERT_DIR"
 
 # Установка acme.sh если не найден
 if ! command -v acme.sh &>/dev/null; then
@@ -60,20 +63,20 @@ fi
 
 echo ""
 echo "Выпуск сертификата для домена: $DOMAIN"
-echo "Папка: $CERT_DIR"
+echo "Папка: $CERT_BASE"
 echo ""
 
 acme.sh --issue --standalone \
   -d "$DOMAIN" \
-  --key-file "$CERT_DIR/privkey.key" \
-  --fullchain-file "$CERT_DIR/fullchain.pem" \
+  --key-file "$KEY_FILE" \
+  --fullchain-file "$CERT_FILE" \
   --alpn \
   $( [ "$FORCE" = true ] && echo "--force" ) \
   --tlsport 8443
 
 echo ""
 echo "Сертификат создан:"
-echo "  Ключ:        $CERT_DIR/privkey.key"
-echo "  Сертификат:  $CERT_DIR/fullchain.pem"
+echo "  Ключ:        $KEY_FILE"
+echo "  Сертификат:  $CERT_FILE"
 echo ""
 echo "Панель будет доступна по https://$DOMAIN:2053"
