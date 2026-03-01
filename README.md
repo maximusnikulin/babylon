@@ -26,7 +26,7 @@ docker compose up -d
 
 ## Настройка после запуска
 
-1. Открыть панель: `https://<домен>:2053`
+1. Открыть панель: `https://<домен>:443`
 2. Войти с дефолтными кредами: `admin` / `admin`
 3. **Сменить пароль**
 4. Добавить node (Nodes → Management → +):
@@ -39,7 +39,7 @@ docker compose up -d
 
 ## Управление
 
-Всё управление через веб-панель (`https://<домен>:2053`):
+Всё управление через веб-панель (`https://<домен>:443`):
 - Добавление/удаление пользователей и подписок
 - Настройка протоколов и routing
 - Мониторинг трафика и нод
@@ -49,8 +49,8 @@ docker compose up -d
 
 | Порт | Сервис | Описание |
 |------|--------|----------|
-| 2053 | remnawave-nginx → remnawave | Панель управления (HTTPS) |
-| 2053 | remnawave-nginx → remnawave-subscription-page | Страница подписки (HTTPS, `/sub/`) |
+| 443 | remnawave-nginx → remnawave | Панель управления (HTTPS) |
+| 443 | remnawave-nginx → remnawave-subscription-page | Страница подписки (HTTPS, `/sub/`) |
 
 ## Структура
 

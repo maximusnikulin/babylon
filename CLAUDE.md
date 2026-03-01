@@ -39,14 +39,14 @@ babylon/
 
 ### Доступ
 
-- Панель: `https://<домен>:2053` (nginx reverse proxy с Let's Encrypt сертификатом)
-- Страница подписки: `https://<sub-домен>:2053/sub/<uuid>`
+- Панель: `https://<домен>:443` (nginx reverse proxy с Let's Encrypt сертификатом)
+- Страница подписки: `https://<sub-домен>:443/sub/<uuid>`
 - Дефолтные креды: admin/admin (сменить при первом входе)
 - Конфигурация: `.env` (генерируется из `.env.sample` через `gen-env.sh`)
 
 ### Управление
 
-Всё управление — через веб-панель на `https://<домен>:2053`:
+Всё управление — через веб-панель на `https://<домен>:443`:
 - Добавление/удаление пользователей и подписок
 - Настройка протоколов (VLESS + Reality и др.)
 - Мониторинг трафика, нод и подключений
@@ -59,7 +59,7 @@ babylon/
 | remnawave                    | remnawave/backend:2                 | 3000, 3001        | app-network | Backend панели                |
 | remnawave-db                 | postgres:17.6                       | —                 | app-network | БД                            |
 | remnawave-redis              | valkey/valkey:8.1-alpine            | —                 | app-network | Кеш                           |
-| remnawave-nginx              | nginx:1.28                          | 2053              | app-network | Proxy панели и подписок       |
+| remnawave-nginx              | nginx:1.28                          | 443               | app-network | Proxy панели и подписок       |
 | remnawave-subscription-page  | remnawave/subscription-page:latest  | 127.0.0.1:3010    | app-network | Страница подписки             |
 
 ## Скрипты
