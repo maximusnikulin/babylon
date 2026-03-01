@@ -73,16 +73,5 @@ echo "Сертификат создан:"
 echo "  Ключ:        $CERT_DIR/privkey.key"
 echo "  Сертификат:  $CERT_DIR/fullchain.pem"
 
-# Обновляем server_name в nginx.conf
-NGINX_CONF="$PROJECT_DIR/nginx-data/nginx.conf"
-if [ -f "$NGINX_CONF" ]; then
-  if sed --version 2>/dev/null | grep -q GNU; then
-    sed -i "s/server_name localhost;/server_name $DOMAIN;/" "$NGINX_CONF"
-  else
-    sed -i '' "s/server_name localhost;/server_name $DOMAIN;/" "$NGINX_CONF"
-  fi
-  echo "  nginx.conf:  server_name → $DOMAIN"
-fi
-
 echo ""
 echo "Панель будет доступна по https://$DOMAIN:2053"
