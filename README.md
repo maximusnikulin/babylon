@@ -74,11 +74,20 @@ babylon/
 Сертификат выпускается через [acme.sh](https://github.com/acmesh-official/acme.sh) с ALPN-challenge на порту 8443:
 
 ```bash
-./scripts/gen-cert.sh        # выпустить сертификат
-./scripts/gen-cert.sh -f     # принудительно перевыпустить
+./scripts/gen-cert.sh                                      # интерактивный режим
+./scripts/gen-cert.sh -d example.com -e admin@example.com # через флаги
+./scripts/gen-cert.sh -f                                   # принудительный перевыпуск
+./scripts/gen-cert.sh -o /custom/cert/dir                  # кастомная папка для ключей
 ```
 
-Скрипт запросит домен и email интерактивно. Если `acme.sh` не установлен — установится автоматически. После успешного выпуска автоматически обновляет `server_name` в `nginx-data/nginx.conf`. Результат — `nginx-data/cert/fullchain.pem` и `nginx-data/cert/privkey.key`.
+| Флаг | Описание | По умолчанию |
+|------|----------|--------------|
+| `-d` | Домен | интерактивный ввод |
+| `-e` | Email для acme.sh | интерактивный ввод |
+| `-o` | Папка для сертификатов | `nginx-data/cert` |
+| `-f` | Принудительный перевыпуск | — |
+
+Если `acme.sh` не установлен — установится автоматически. После выпуска обновляет `server_name` в `nginx-data/nginx.conf`. Результат — `fullchain.pem` и `privkey.key` в указанной папке.
 
 > Порт 8443 должен быть открыт на время выпуска сертификата.
 
