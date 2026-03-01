@@ -5,7 +5,8 @@ VPN-сервер на базе Remnawave (Xray с веб-панелью) в Dock
 ## Что внутри
 
 - **Remnawave** — панель управления Xray: VLESS + Reality, управление пользователями, мониторинг
-- **Nginx** — HTTPS reverse proxy для панели на порту 443
+- **Nginx** — HTTPS reverse proxy для панели и страницы подписки на порту 2053
+- **Remnawave Subscription Page** — страница подписки (опционально)
 
 ## Быстрый старт
 
@@ -49,6 +50,7 @@ docker compose up -d
 | Порт | Сервис | Описание |
 |------|--------|----------|
 | 2053 | remnawave-nginx → remnawave | Панель управления (HTTPS) |
+| 2053 | remnawave-nginx → remnawave-subscription-page | Страница подписки (HTTPS, `/sub/`) |
 
 ## Структура
 
@@ -58,11 +60,14 @@ babylon/
 ├── .env.sample                  # шаблон переменных окружения
 ├── nginx-data/
 │   ├── nginx.conf               # HTTPS reverse proxy конфиг
+│   ├── snippets/
+│   │   ├── ssl-common.conf      # общие SSL параметры (протоколы, шифры, stapling)
+│   │   └── gzip.conf            # настройки сжатия
 │   └── cert/                    # SSL-сертификаты (в .gitignore)
-│       ├── fullchain.pem        # основной сертификат
-│       ├── privkey.key          # основной ключ
-│       ├── <prefix>.fullchain.pem  # доп. сертификат с префиксом
-│       └── <prefix>.privkey.key    # доп. ключ с префиксом
+│       ├── fullchain.pem        # сертификат панели
+│       ├── privkey.key          # ключ панели
+│       ├── <prefix>.fullchain.pem  # сертификат с префиксом (например sub.fullchain.pem)
+│       └── <prefix>.privkey.key    # ключ с префиксом
 └── scripts/
     ├── gen-env.sh               # генерация .env с рандомными секретами
     ├── gen-cert.sh              # выпуск Let's Encrypt сертификата через acme.sh
