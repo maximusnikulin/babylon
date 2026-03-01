@@ -37,6 +37,11 @@ if [ -z "$EMAIL" ]; then
   EMAIL="${EMAIL:-janise105@atomicmail.io}"
 fi
 
+# Префикс
+if [ -z "$PREFIX" ]; then
+  read -rp "Префикс для файлов сертификата (Enter — без префикса): " PREFIX
+fi
+
 # Имена файлов
 if [ -n "$PREFIX" ]; then
   KEY_FILE="$CERT_BASE/${PREFIX}.privkey.key"
