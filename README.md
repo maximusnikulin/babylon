@@ -59,8 +59,10 @@ babylon/
 ├── nginx-data/
 │   ├── nginx.conf               # HTTPS reverse proxy конфиг
 │   └── cert/                    # SSL-сертификаты (в .gitignore)
-│       ├── fullchain.pem
-│       └── privkey.key
+│       ├── fullchain.pem        # основной сертификат
+│       ├── privkey.key          # основной ключ
+│       ├── <prefix>.fullchain.pem  # доп. сертификат с префиксом
+│       └── <prefix>.privkey.key    # доп. ключ с префиксом
 └── scripts/
     ├── gen-env.sh               # генерация .env с рандомными секретами
     ├── gen-cert.sh              # выпуск Let's Encrypt сертификата через acme.sh
@@ -77,17 +79,17 @@ babylon/
 ./scripts/gen-cert.sh                                      # интерактивный режим
 ./scripts/gen-cert.sh -d example.com -e admin@example.com # через флаги
 ./scripts/gen-cert.sh -f                                   # принудительный перевыпуск
-./scripts/gen-cert.sh -o /custom/cert/dir                  # кастомная папка для ключей
 ```
 
 | Флаг | Описание | По умолчанию |
 |------|----------|--------------|
 | `-d` | Домен | интерактивный ввод |
 | `-e` | Email для acme.sh | интерактивный ввод |
-| `-o` | Папка для сертификатов | `nginx-data/cert` |
 | `-f` | Принудительный перевыпуск | — |
 
-Если `acme.sh` не установлен — установится автоматически. Результат — `fullchain.pem` и `privkey.key` в указанной папке.
+Сертификаты сохраняются в `nginx-data/cert/`. Если там уже есть файлы — скрипт предложит ввести префикс, и новые сертификаты сохранятся как `<префикс>.fullchain.pem` и `<префикс>.privkey.key`.
+
+Если `acme.sh` не установлен — установится автоматически.
 
 > Порт 8443 должен быть открыт на время выпуска сертификата.
 
