@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Выпуск сертификата через acme.sh (ALPN challenge, порт 8443)
-# Использование: ./scripts/gen-cert.sh [-f] [-d домен] [-e email] [--prefix префикс]
+# Использование: ./scripts/gen-cert.sh [-f] [-d домен] [-e email] [-p префикс]
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CERT_BASE="$PROJECT_DIR/nginx-data/cert"
@@ -17,8 +17,8 @@ while [[ $# -gt 0 ]]; do
     -f)           FORCE=true;       shift ;;
     -d)           DOMAIN="$2";      shift 2 ;;
     -e)           EMAIL="$2";       shift 2 ;;
-    --prefix)     PREFIX="$2";      shift 2 ;;
-    *) echo "Usage: $0 [-f] [-d домен] [-e email] [--prefix префикс]"; exit 1 ;;
+    -p)           PREFIX="$2";      shift 2 ;;
+    *) echo "Usage: $0 [-f] [-d домен] [-e email] [-p префикс]"; exit 1 ;;
   esac
 done
 
