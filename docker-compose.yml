@@ -77,8 +77,11 @@ services:
     <<: [*common, *logging]
     volumes:
       - ./nginx-data/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx-data/snippets:/etc/nginx/snippets:ro
       - ./nginx-data/cert/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
       - ./nginx-data/cert/privkey.key:/etc/nginx/ssl/privkey.key:ro
+      - ./nginx-data/cert/sub.fullchain.pem:/etc/nginx/ssl/sub.fullchain.pem:ro
+      - ./nginx-data/cert/sub.privkey.key:/etc/nginx/ssl/sub.privkey.key:ro
     restart: always
     ports:
       - "0.0.0.0:2053:2053"
