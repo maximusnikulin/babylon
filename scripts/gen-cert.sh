@@ -2,23 +2,21 @@
 set -euo pipefail
 
 # Выпуск сертификата через acme.sh (ALPN challenge, порт 8443)
-# Использование: ./scripts/gen-cert.sh [-f] [-d домен] [-e email] [-o папка]
+# Использование: ./scripts/gen-cert.sh [-f] [-d домен] [-e email]
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-DEFAULT_CERT_DIR="$PROJECT_DIR/nginx-data/cert"
+CERT_BASE="$PROJECT_DIR/nginx-data/cert"
 
 FORCE=false
 DOMAIN=""
 EMAIL=""
-CERT_DIR=""
 
-while getopts "fd:e:o:" opt; do
+while getopts "fd:e:" opt; do
   case $opt in
     f) FORCE=true ;;
     d) DOMAIN="$OPTARG" ;;
     e) EMAIL="$OPTARG" ;;
-    o) CERT_DIR="$OPTARG" ;;
-    *) echo "Usage: $0 [-f] [-d домен] [-e email] [-o папка]"; exit 1 ;;
+    *) echo "Usage: $0 [-f] [-d домен] [-e email]"; exit 1 ;;
   esac
 done
 
@@ -40,11 +38,18 @@ if [ -z "$EMAIL" ]; then
   exit 1
 fi
 
-# Папка для сертификатов
-if [ -z "$CERT_DIR" ]; then
-  read -rp "Папка для сертификатов [$DEFAULT_CERT_DIR]: " CERT_DIR
-  CERT_DIR="${CERT_DIR:-$DEFAULT_CERT_DIR}"
+# Определяем папку: предлагаем префикс если сертификаты уже есть
+CERT_DIR="$CERT_BASE"
+if [ -f "$CERT_BASE/fullchain.pem" ] || [ -f "$CERT_BASE/privkey.key" ]; then
+  echo ""
+  echo "В $CERT_BASE уже есть сертификаты."
+  read -rp "Введите префикс для подпапки (например: $DOMAIN): " PREFIX
+  if [ -n "$PREFIX" ]; then
+    CERT_DIR="$CERT_BASE/$PREFIX"
+  fi
 fi
+
+mkdir -p "$CERT_DIR"
 
 # Установка acme.sh если не найден
 if ! command -v acme.sh &>/dev/null; then
@@ -52,8 +57,6 @@ if ! command -v acme.sh &>/dev/null; then
   curl https://get.acme.sh | sh -s email="$EMAIL"
   export PATH="${HOME}/.acme.sh:$PATH"
 fi
-
-mkdir -p "$CERT_DIR"
 
 echo ""
 echo "Выпуск сертификата для домена: $DOMAIN"
@@ -72,6 +75,5 @@ echo ""
 echo "Сертификат создан:"
 echo "  Ключ:        $CERT_DIR/privkey.key"
 echo "  Сертификат:  $CERT_DIR/fullchain.pem"
-
 echo ""
 echo "Панель будет доступна по https://$DOMAIN:2053"
