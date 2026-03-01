@@ -2,46 +2,63 @@
 set -euo pipefail
 
 # Выпуск сертификата через acme.sh (ALPN challenge, порт 8443)
-# Использование: ./scripts/gen-cert.sh [-f]
+# Использование: ./scripts/gen-cert.sh [-f] [-d домен] [-e email] [-o папка]
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-CERT_DIR="$PROJECT_DIR/nginx-data/cert"
+DEFAULT_CERT_DIR="$PROJECT_DIR/nginx-data/cert"
 
 FORCE=false
-while getopts "f" opt; do
+DOMAIN=""
+EMAIL=""
+CERT_DIR=""
+
+while getopts "fd:e:o:" opt; do
   case $opt in
     f) FORCE=true ;;
-    *) echo "Usage: $0 [-f]"; exit 1 ;;
+    d) DOMAIN="$OPTARG" ;;
+    e) EMAIL="$OPTARG" ;;
+    o) CERT_DIR="$OPTARG" ;;
+    *) echo "Usage: $0 [-f] [-d домен] [-e email] [-o папка]"; exit 1 ;;
   esac
 done
 
 # Домен
-read -rp "Введите домен (например: rmnw.panel.mooo.com): " DOMAIN
-
+if [ -z "$DOMAIN" ]; then
+  read -rp "Домен (например: rmnw.panel.mooo.com): " DOMAIN
+fi
 if [ -z "$DOMAIN" ]; then
   echo "Ошибка: домен не указан"
   exit 1
 fi
 
 # Email
-read -rp "Введите email для acme.sh: " EMAIL
-
+if [ -z "$EMAIL" ]; then
+  read -rp "Email для acme.sh: " EMAIL
+fi
 if [ -z "$EMAIL" ]; then
   echo "Ошибка: email не указан"
   exit 1
+fi
+
+# Папка для сертификатов
+if [ -z "$CERT_DIR" ]; then
+  read -rp "Папка для сертификатов [$DEFAULT_CERT_DIR]: " CERT_DIR
+  CERT_DIR="${CERT_DIR:-$DEFAULT_CERT_DIR}"
 fi
 
 # Установка acme.sh если не найден
 if ! command -v acme.sh &>/dev/null; then
   echo "acme.sh не найден, устанавливаю..."
   curl https://get.acme.sh | sh -s email="$EMAIL"
-  # Добавляем в PATH текущего сеанса (bashrc обновится для новых сессий)
   export PATH="${HOME}/.acme.sh:$PATH"
 fi
 
 mkdir -p "$CERT_DIR"
 
+echo ""
 echo "Выпуск сертификата для домена: $DOMAIN"
+echo "Папка: $CERT_DIR"
+echo ""
 
 acme.sh --issue --standalone \
   -d "$DOMAIN" \
