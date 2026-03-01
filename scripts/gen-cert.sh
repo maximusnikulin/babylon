@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Выпуск сертификата через acme.sh (ALPN challenge, порт 8443)
-# Использование: ./scripts/gen-cert.sh [-f] [-d домен] [-e email]
+# Использование: ./scripts/gen-cert.sh [-f] [-d домен] [-e email] [--prefix префикс]
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CERT_BASE="$PROJECT_DIR/nginx-data/cert"
@@ -10,13 +10,15 @@ CERT_BASE="$PROJECT_DIR/nginx-data/cert"
 FORCE=false
 DOMAIN=""
 EMAIL=""
+PREFIX=""
 
-while getopts "fd:e:" opt; do
-  case $opt in
-    f) FORCE=true ;;
-    d) DOMAIN="$OPTARG" ;;
-    e) EMAIL="$OPTARG" ;;
-    *) echo "Usage: $0 [-f] [-d домен] [-e email]"; exit 1 ;;
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    -f)           FORCE=true;       shift ;;
+    -d)           DOMAIN="$2";      shift 2 ;;
+    -e)           EMAIL="$2";       shift 2 ;;
+    --prefix)     PREFIX="$2";      shift 2 ;;
+    *) echo "Usage: $0 [-f] [-d домен] [-e email] [--prefix префикс]"; exit 1 ;;
   esac
 done
 
@@ -31,28 +33,20 @@ fi
 
 # Email
 if [ -z "$EMAIL" ]; then
-  read -rp "Email для acme.sh: " EMAIL
+  read -rp "Email для acme.sh [janise105@atomicmail.io]: " EMAIL
+  EMAIL="${EMAIL:-janise105@atomicmail.io}"
 fi
-if [ -z "$EMAIL" ]; then
-  echo "Ошибка: email не указан"
-  exit 1
+
+# Имена файлов
+if [ -n "$PREFIX" ]; then
+  KEY_FILE="$CERT_BASE/${PREFIX}.privkey.key"
+  CERT_FILE="$CERT_BASE/${PREFIX}.fullchain.pem"
+else
+  KEY_FILE="$CERT_BASE/privkey.key"
+  CERT_FILE="$CERT_BASE/fullchain.pem"
 fi
 
 mkdir -p "$CERT_BASE"
-
-# Определяем имена файлов: предлагаем префикс если сертификаты уже есть
-KEY_FILE="$CERT_BASE/privkey.key"
-CERT_FILE="$CERT_BASE/fullchain.pem"
-
-if [ -f "$CERT_BASE/fullchain.pem" ] || [ -f "$CERT_BASE/privkey.key" ]; then
-  echo ""
-  echo "В $CERT_BASE уже есть сертификаты."
-  read -rp "Введите префикс для имён файлов (например: $DOMAIN): " PREFIX
-  if [ -n "$PREFIX" ]; then
-    KEY_FILE="$CERT_BASE/${PREFIX}.privkey.key"
-    CERT_FILE="$CERT_BASE/${PREFIX}.fullchain.pem"
-  fi
-fi
 
 # Установка acme.sh если не найден
 if ! command -v acme.sh &>/dev/null; then
@@ -63,7 +57,7 @@ fi
 
 echo ""
 echo "Выпуск сертификата для домена: $DOMAIN"
-echo "Папка: $CERT_BASE"
+echo "Файлы: $KEY_FILE, $CERT_FILE"
 echo ""
 
 acme.sh --issue --standalone \
