@@ -81,18 +81,20 @@ babylon/
 Сертификат выпускается через [acme.sh](https://github.com/acmesh-official/acme.sh) с ALPN-challenge на порту 8443:
 
 ```bash
-./scripts/gen-cert.sh                                      # интерактивный режим
-./scripts/gen-cert.sh -d example.com -e admin@example.com # через флаги
-./scripts/gen-cert.sh -f                                   # принудительный перевыпуск
+./scripts/gen-cert.sh                        # интерактивный режим
+./scripts/gen-cert.sh -d example.com         # через флаги
+./scripts/gen-cert.sh -p sub                 # с префиксом → sub.fullchain.pem, sub.privkey.key
+./scripts/gen-cert.sh -f                     # принудительный перевыпуск
 ```
 
 | Флаг | Описание | По умолчанию |
 |------|----------|--------------|
 | `-d` | Домен | интерактивный ввод |
-| `-e` | Email для acme.sh | интерактивный ввод |
+| `-e` | Email для acme.sh | `janise105@atomicmail.io` |
+| `-p` | Префикс для имён файлов | — |
 | `-f` | Принудительный перевыпуск | — |
 
-Сертификаты сохраняются в `nginx-data/cert/`. Если там уже есть файлы — скрипт предложит ввести префикс, и новые сертификаты сохранятся как `<префикс>.fullchain.pem` и `<префикс>.privkey.key`.
+Сертификаты сохраняются в `nginx-data/cert/`.
 
 Если `acme.sh` не установлен — установится автоматически.
 
