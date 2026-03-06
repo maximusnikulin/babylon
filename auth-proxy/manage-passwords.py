@@ -17,8 +17,8 @@ import secrets
 import string
 from pathlib import Path
 
-PASSWORDS_FILE = Path("./auth-proxy-data/passwords.json")
-PLAINTEXT_FILE = Path("./auth-proxy-data/passwords_plain.json")  # для удобства администратора
+PASSWORDS_FILE = Path(os.getenv("PASSWORDS_FILE", "/data/passwords.json"))
+PLAINTEXT_FILE = Path(os.getenv("PLAINTEXT_FILE", "/data/passwords_plain.json"))
 
 
 def load_json(path: Path) -> dict:
