@@ -98,24 +98,24 @@ services:
     ports:
       - "127.0.0.1:3010:3010"
 
-remnawave-auth-proxy:
-  build:
-    context: ./auth-proxy
-    dockerfile: auth-proxy.dockerfile
-  image: remnawave-auth-proxy:latest
-  container_name: remnawave-auth-proxy
-  hostname: remnawave-auth-proxy
-  <<: [*common]
-  environment:
-    - UPSTREAM_URL=http://remnawave-subscription-page:3010
-    - PASSWORDS_FILE=/data/passwords.json
-    # ВАЖНО: сгенерируй свой секрет командой: openssl rand -hex 32
-    - SESSION_SECRET=${AUTH_PROXY_SECRET}
-    - SESSION_TTL_HOURS=24
-  volumes:
-    - ./auth-proxy-data:/data
-  depends_on:
-    - remnawave-subscription-page
+  remnawave-auth-proxy:
+    build:
+      context: ./auth-proxy
+      dockerfile: Dockerfile
+    image: remnawave-auth-proxy:latest
+    container_name: remnawave-auth-proxy
+    hostname: remnawave-auth-proxy
+    <<: [*common]
+    environment:
+      - UPSTREAM_URL=http://remnawave-subscription-page:3010
+      - PASSWORDS_FILE=/data/passwords.json
+      # ВАЖНО: сгенерируй свой секрет командой: openssl rand -hex 32
+      - SESSION_SECRET=${AUTH_PROXY_SECRET}
+      - SESSION_TTL_HOURS=24
+    volumes:
+      - ./auth-proxy-data:/data
+    depends_on:
+      - remnawave-subscription-page
 
 networks:
   app-network:
