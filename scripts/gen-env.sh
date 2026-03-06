@@ -89,7 +89,15 @@ if [ "$FORCE" = true ] || [ "$JUST_CREATED" = true ]; then
   echo "  WEBHOOK_SECRET_HEADER"
 fi
 
-# ── 4. FRONT_END_DOMAIN + SUB_PUBLIC_DOMAIN ───────────────────────────────────
+# ── 4. AUTH_PROXY_SECRET ──────────────────────────────────────────────────────
+
+if needs_gen "AUTH_PROXY_SECRET"; then
+  secret=$(openssl rand -hex 32)
+  sedi "s/^AUTH_PROXY_SECRET=.*/AUTH_PROXY_SECRET=$secret/" "$ENV_FILE"
+  echo "  AUTH_PROXY_SECRET"
+fi
+
+# ── 5. FRONT_END_DOMAIN + SUB_PUBLIC_DOMAIN ───────────────────────────────────
 
 current_domain=$(get_val "FRONT_END_DOMAIN")
 if [ "$FORCE" = true ] || [ -z "$current_domain" ] || [ "$current_domain" = "*" ]; then
