@@ -179,7 +179,7 @@ def login_html(user_token: str, error: bool = False) -> str:
     <p class="subtitle">Введите пароль для доступа</p>
     <form method="POST" action="/{user_token}/login">
       <label for="password">Пароль</label>
-      <input type="password" id="password" name="password" autofocus autocomplete="current-password" placeholder="••••••••">
+      <input type="password" id="password" name="password" autofocus autocomplete="current-password" placeholder="••••••••" required minlength="6">
       <button type="submit">Войти</button>
       {error_block}
     </form>
