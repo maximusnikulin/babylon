@@ -226,10 +226,6 @@ async def login_submit(user_token: str, password: str = Form(...)):
 async def proxy(request: Request, user_token: str, path: str = ""):
     passwords = load_passwords()
 
-    # If no password configured — proxy directly (token not protected)
-    if user_token not in passwords:
-        return await _proxy_request(request, user_token, path)
-
     # Check session cookie
     cookie = request.cookies.get(COOKIE_NAME, "")
     if not verify_session_token(cookie, user_token):
