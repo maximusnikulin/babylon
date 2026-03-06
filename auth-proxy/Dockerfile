@@ -5,7 +5,7 @@ WORKDIR /app
 RUN pip install --no-cache-dir fastapi uvicorn[standard] httpx python-multipart
 
 COPY main.py .
-COPY manage-passwords.py .
+COPY manage_passwords.py .
 
 RUN mkdir -p /data
 
