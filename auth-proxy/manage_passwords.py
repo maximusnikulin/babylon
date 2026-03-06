@@ -15,6 +15,7 @@ import json
 import hashlib
 import secrets
 import string
+import os
 from pathlib import Path
 
 PASSWORDS_FILE = Path(os.getenv("PASSWORDS_FILE", "/data/passwords.json"))

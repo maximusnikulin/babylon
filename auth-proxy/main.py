@@ -245,21 +245,39 @@ async def _proxy_request(request: Request, user_token: str, path: str) -> Respon
     if request.url.query:
         url += f"?{request.url.query}"
 
-    headers = dict(request.headers)
-    headers.pop("host", None)
+    # Чистим заголовки — убираем всё что httpx проставит сам
+    skip_headers = {
+        "host", "content-length", "transfer-encoding",
+        "connection", "keep-alive", "upgrade", "te", "trailers"
+    }
+    headers = {
+        k: v for k, v in request.headers.items()
+        if k.lower() not in skip_headers
+    }
+
+    body = await request.body()
 
     async with httpx.AsyncClient(timeout=30) as client:
         resp = await client.request(
             method=request.method,
             url=url,
             headers=headers,
-            content=await request.body(),
+            content=body if body else None,
         )
+
+    # Чистим заголовки ответа
+    skip_response_headers = {
+        "transfer-encoding", "connection", "keep-alive"
+    }
+    response_headers = {
+        k: v for k, v in resp.headers.items()
+        if k.lower() not in skip_response_headers
+    }
 
     return Response(
         content=resp.content,
         status_code=resp.status_code,
-        headers=dict(resp.headers),
+        headers=response_headers,
         media_type=resp.headers.get("content-type"),
     )
 
