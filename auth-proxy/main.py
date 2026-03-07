@@ -221,9 +221,17 @@ async def login_submit(user_token: str, password: str = Form(...)):
     return response
 
 
+STATIC_PREFIXES = ("assets/", "favicon", "_next/", "static/")
+
+
 @app.api_route("/{user_token}", methods=["GET", "HEAD"])
 @app.api_route("/{user_token}/{path:path}", methods=["GET", "HEAD", "POST"])
 async def proxy(request: Request, user_token: str, path: str = ""):
+    # Static assets — proxy without auth
+    full_path = f"{user_token}/{path}" if path else user_token
+    if any(full_path.startswith(p) for p in STATIC_PREFIXES):
+        return await _proxy_request(request, user_token, path)
+
     passwords = load_passwords()
 
     # Check session cookie
