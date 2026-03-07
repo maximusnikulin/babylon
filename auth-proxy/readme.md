@@ -1,124 +1,99 @@
 # Auth Proxy для Remnawave Subscription Page
 
-Защита страниц подписки паролем — у каждого пользователя свой пароль по его токену.
+Защита страниц подписки паролём — у каждого пользователя свой пароль по его токену.
 
 ## Структура файлов
 
 ```
-твой-проект/
-├── docker-compose.yml          ← добавь сервис из docker-compose.addition.yml
-├── .env                        ← добавь AUTH_PROXY_SECRET
+babylon/
 ├── auth-proxy/
-│   ├── Dockerfile
-│   ├── main.py
-│   └── manage_passwords.py
-├── auth-proxy-data/            ← создастся автоматически
-│   ├── passwords.json          ← хеши паролей (для proxy)
-│   └── passwords_plain.json    ← пароли в открытом виде (для тебя)
-└── nginx-data/
-    └── nginx.conf              ← замени на новый
+│   ├── src/
+│   │   ├── main.ts
+│   │   ├── app.module.ts
+│   │   ├── auth/auth.service.ts
+│   │   ├── passwords/passwords.service.ts
+│   │   └── proxy/
+│   │       ├── proxy.middleware.ts
+│   │       └── login.html.ts
+│   ├── manage-passwords.mjs
+│   ├── package.json
+│   ├── tsconfig.json
+│   ├── nest-cli.json
+│   └── Dockerfile
+└── auth-proxy-data/            ← создастся автоматически
+    ├── passwords.json          ← хеши паролей (для proxy)
+    └── passwords_plain.json    ← пароли в открытом виде (для тебя)
 ```
 
-## Установка
-
-### 1. Скопируй файлы
-
-```bash
-# Скопируй папку auth-proxy в корень своего проекта
-cp -r auth-proxy /path/to/your/project/
-```
-
-### 2. Добавь секрет в .env
-
-```bash
-# Сгенерируй секрет
-echo "AUTH_PROXY_SECRET=$(openssl rand -hex 32)" >> .env
-```
-
-### 3. Добавь сервис в docker-compose.yml
-
-Скопируй содержимое `docker-compose.addition.yml` в блок `services:` твоего `docker-compose.yml`.
-
-### 4. Замени nginx.conf
-
-```bash
-cp auth-proxy/nginx.conf nginx-data/nginx.conf
-```
-
-### 5. Запусти
+## Запуск
 
 ```bash
 docker compose build remnawave-auth-proxy
 docker compose up -d remnawave-auth-proxy remnawave-nginx
 ```
 
----
-
 ## Управление паролями
 
-Скрипт `manage_passwords.py` запускается с хоста (нужен Python 3.10+).
-
-### Установить пароль для пользователя
+Скрипт `manage-passwords.mjs` запускается с хоста (нужен Node.js 18+).
 
 ```bash
-# Автоматически сгенерировать пароль
-python auth-proxy/manage_passwords.py set T7GwHDNk4kGPwe80
+# Установить пароль (или сгенерировать автоматически)
+node auth-proxy/manage-passwords.mjs set T7GwHDNk4kGPwe80
+node auth-proxy/manage-passwords.mjs set T7GwHDNk4kGPwe80 mypassword123
 
-# Задать свой пароль
-python auth-proxy/manage_passwords.py set T7GwHDNk4kGPwe80 mypassword123
+# Список всех токенов с паролями
+node auth-proxy/manage-passwords.mjs list
+
+# Показать пароль конкретного токена
+node auth-proxy/manage-passwords.mjs show T7GwHDNk4kGPwe80
+
+# Удалить пароль (открыть доступ)
+node auth-proxy/manage-passwords.mjs remove T7GwHDNk4kGPwe80
 ```
 
-### Посмотреть все пароли
+Или запустить внутри контейнера:
 
 ```bash
-python auth-proxy/manage_passwords.py list
+docker compose exec remnawave-auth-proxy node manage-passwords.mjs list
 ```
 
-Вывод:
+## Как работает
 
 ```
-  ТОКЕН                               ПАРОЛЬ
-  -------------------------------------------------------
-  T7GwHDNk4kGPwe80                    aB3kR9mNpQ2x
-  AnotherToken123                     xY7wZ1qMnP5r
+Пользователь/Приложение → nginx (443) → auth-proxy:8080 → subscription-page:3010
 ```
 
-### Показать пароль конкретного пользователя
+### Браузер (сессионная кука)
 
-```bash
-python auth-proxy/manage_passwords.py show T7GwHDNk4kGPwe80
-```
-
-### Удалить пароль (открыть доступ)
-
-```bash
-python auth-proxy/manage_passwords.py remove T7GwHDNk4kGPwe80
-```
-
----
-
-## Как это работает
-
-```
-Пользователь → nginx (443) → auth-proxy:8080 → subscription-page:3010
-```
-
-1. Пользователь заходит на `https://rmnw.sub.mooo.com/TOKEN`
-2. Auth-proxy проверяет куку сессии
-3. Если куки нет — редирект на `/TOKEN/login` (форма ввода пароля)
-4. После верного пароля — устанавливается сессионная кука (httponly, secure)
+1. Заходит на `https://sub.domain.com/TOKEN`
+2. Auth-proxy проверяет куку `sub_session`
+3. Нет куки → редирект на `/TOKEN/login` (форма ввода пароля)
+4. После верного пароля → кука (httponly + secure, TTL 24 часа)
 5. Последующие запросы идут напрямую на subscription-page
-6. Если для токена нет пароля в базе — страница открыта без защиты
 
-## Сессии
+### VPN-приложения (query param `?token=`)
 
-- TTL по умолчанию: 24 часа (меняется через `SESSION_TTL_HOURS` в .env)
-- Кука: httponly + secure (только через HTTPS)
-- При перезапуске контейнера старые сессии инвалидируются автоматически
-  (если не задан фиксированный SESSION_SECRET в .env)
+Добавь `?token=ПАРОЛЬ` к URL подписки:
+
+```
+https://sub.domain.com/TOKEN?token=ПАРОЛЬ
+```
+
+Приложение передаёт пароль в URL, `?token=` вырезается перед проксированием на upstream.
+
+## Переменные окружения
+
+| Переменная         | По умолчанию                               | Описание                        |
+|--------------------|--------------------------------------------|---------------------------------|
+| `UPSTREAM_URL`     | `http://remnawave-subscription-page:3010`  | Адрес subscription-page         |
+| `PASSWORDS_FILE`   | `/data/passwords.json`                     | Файл с хешами паролей           |
+| `SESSION_SECRET`   | случайный при старте                       | HMAC-ключ для сессий            |
+| `SESSION_TTL_HOURS`| `24`                                       | Срок жизни сессионной куки      |
 
 ## Безопасность
 
 - Пароли хранятся как SHA-256 хеши
 - Сессионные токены подписаны HMAC-SHA256
-- Кука недоступна из JavaScript (httponly)
+- Кука: httponly + secure (только HTTPS)
+- `?token=` вырезается из URL перед проксированием
+- При рестарте контейнера без `SESSION_SECRET` — все сессии инвалидируются
