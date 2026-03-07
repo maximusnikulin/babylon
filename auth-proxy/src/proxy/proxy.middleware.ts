@@ -65,10 +65,10 @@ export class ProxyMiddleware implements NestMiddleware {
       return;
     }
 
-    // Auth via ?token= query param (for VPN apps that can't use cookies)
-    const queryToken = req.query['token'] as string | undefined;
-    if (queryToken && this.passwords.checkPassword(userToken, queryToken)) {
-      await this.proxyRequest(req, res, userToken, restPath, true);
+    // VPN apps (e.g. Happ) — bypass auth by User-Agent
+    const ua = req.headers['user-agent'] ?? '';
+    if (ua.includes('Happ/')) {
+      await this.proxyRequest(req, res, userToken, restPath);
       return;
     }
 
@@ -124,16 +124,13 @@ export class ProxyMiddleware implements NestMiddleware {
     res: Response,
     userToken: string,
     path: string,
-    stripTokenParam = false,
   ): Promise<void> {
     let url = `${UPSTREAM}/${userToken}`;
     if (path) url += `/${path}`;
 
     const queryIndex = req.url.indexOf('?');
     if (queryIndex !== -1) {
-      const qs = new URLSearchParams(req.url.slice(queryIndex + 1));
-      if (stripTokenParam) qs.delete('token');
-      const queryString = qs.toString();
+      const queryString = req.url.slice(queryIndex + 1);
       if (queryString) url += `?${queryString}`;
     }
 
