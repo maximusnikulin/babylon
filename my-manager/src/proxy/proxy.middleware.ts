@@ -62,8 +62,9 @@ export class ProxyMiddleware implements NestMiddleware {
 
     // Login page (GET)
     if (restPath === 'login' && req.method === 'GET') {
+      const next = typeof req.query.next === 'string' ? req.query.next : '';
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.send(loginHtml(userToken));
+      res.send(loginHtml(userToken, false, next));
       return;
     }
 
@@ -100,8 +101,8 @@ export class ProxyMiddleware implements NestMiddleware {
       return;
     }
 
-    // Redirect to login
-    res.redirect(303, `/${userToken}/login`);
+    // Redirect to login, preserving the original path
+    res.redirect(303, `/${userToken}/login?next=${encodeURIComponent(req.path)}`);
   }
 
   private async handleStatsData(res: Response): Promise<void> {
@@ -126,6 +127,10 @@ export class ProxyMiddleware implements NestMiddleware {
     const params = new URLSearchParams(bodyStr);
     const password = params.get('password') ?? '';
 
+    const next = typeof req.query.next === 'string' ? req.query.next : '';
+    const safeNext =
+      next.startsWith(`/${userToken}`) && !next.includes('//') ? next : `/${userToken}`;
+
     if (
       !this.passwords.hasPassword(userToken) ||
       !this.passwords.checkPassword(userToken, password)
@@ -133,7 +138,7 @@ export class ProxyMiddleware implements NestMiddleware {
       res
         .status(401)
         .setHeader('Content-Type', 'text/html; charset=utf-8')
-        .send(loginHtml(userToken, true));
+        .send(loginHtml(userToken, true, next));
       return;
     }
 
@@ -144,7 +149,7 @@ export class ProxyMiddleware implements NestMiddleware {
       sameSite: 'lax',
       maxAge: this.auth.cookieTtlSeconds * 1000,
     });
-    res.redirect(303, `/${userToken}`);
+    res.redirect(303, safeNext);
   }
 
   private async proxyRequest(

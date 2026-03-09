@@ -1,7 +1,10 @@
-export function loginHtml(userToken: string, error = false): string {
+export function loginHtml(userToken: string, error = false, next = ''): string {
   const errorBlock = error
     ? '<p class="error">Неверный пароль. Попробуйте снова.</p>'
     : '';
+  const action = next
+    ? `/${userToken}/login?next=${encodeURIComponent(next)}`
+    : `/${userToken}/login`;
 
   return `<!DOCTYPE html>
 <html lang="ru">
@@ -62,7 +65,7 @@ export function loginHtml(userToken: string, error = false): string {
     </div>
     <h1>Страница подписки</h1>
     <p class="subtitle">Введите пароль для доступа</p>
-    <form method="POST" action="/${userToken}/login">
+    <form method="POST" action="${action}">
       <label for="password">Пароль</label>
       <input type="password" id="password" name="password" autofocus autocomplete="current-password" placeholder="••••••••" required minlength="6">
       <button type="submit">Войти</button>
