@@ -98,13 +98,13 @@ services:
     ports:
       - "127.0.0.1:3010:3010"
 
-  remnawave-auth-proxy:
+  remnawave-my-manager:
     build:
-      context: ./auth-proxy
+      context: ./my-manager
       dockerfile: Dockerfile
-    image: remnawave-auth-proxy:latest
-    container_name: remnawave-auth-proxy
-    hostname: remnawave-auth-proxy
+    image: remnawave-my-manager:latest
+    container_name: remnawave-my-manager
+    hostname: remnawave-my-manager
     <<: [*common]
     environment:
       - UPSTREAM_URL=http://remnawave-subscription-page:3010
@@ -115,7 +115,7 @@ services:
       - PANEL_URL=${PANEL_URL}
       - PANEL_API_TOKEN=${PANEL_API_TOKEN}
     volumes:
-      - ./auth-proxy-data:/data
+      - ./my-manager-data:/data
     depends_on:
       - remnawave-subscription-page
 
