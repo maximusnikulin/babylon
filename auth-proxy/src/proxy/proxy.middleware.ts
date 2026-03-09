@@ -4,6 +4,7 @@ import { request as undiciRequest } from 'undici';
 import { AuthService } from '../auth/auth.service';
 import { PasswordsService } from '../passwords/passwords.service';
 import { loginHtml } from './login.html';
+import { statsHtml } from './stats.html';
 
 const UPSTREAM =
   process.env.UPSTREAM_URL || 'http://remnawave-subscription-page:3010';
@@ -27,6 +28,9 @@ const SKIP_RESPONSE_HEADERS = new Set([
 
 const STATIC_PREFIXES = ['assets/', 'favicon', '_next/', 'static/'];
 
+const PANEL_URL = process.env.PANEL_URL || '';
+const PANEL_API_TOKEN = process.env.PANEL_API_TOKEN || '';
+
 @Injectable()
 export class ProxyMiddleware implements NestMiddleware {
   constructor(
@@ -39,6 +43,17 @@ export class ProxyMiddleware implements NestMiddleware {
 
     if (!urlParts.length) {
       res.status(404).send('Not found');
+      return;
+    }
+
+    // Stats page
+    if (urlParts[0] === 'stats') {
+      if (urlParts[1] === 'data') {
+        await this.handleStatsData(res);
+      } else {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.send(statsHtml());
+      }
       return;
     }
 
@@ -87,6 +102,19 @@ export class ProxyMiddleware implements NestMiddleware {
 
     // Redirect to login
     res.redirect(303, `/${userToken}/login`);
+  }
+
+  private async handleStatsData(res: Response): Promise<void> {
+    try {
+      const resp = await undiciRequest(
+        `${PANEL_URL}/api/users?limit=1`,
+        { headers: { Authorization: `Bearer ${PANEL_API_TOKEN}` } },
+      );
+      const body = await resp.body.json() as any;
+      res.json({ total: body.response.total });
+    } catch (e) {
+      res.status(502).json({ error: 'upstream error' });
+    }
   }
 
   private async handleLogin(
