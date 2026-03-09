@@ -98,26 +98,45 @@ services:
     ports:
       - "127.0.0.1:3010:3010"
 
-  remnawave-my-manager:
+  my-manager-db:
+    image: postgres:17.6
+    container_name: my-manager-db
+    hostname: my-manager-db
+    restart: always
+    <<: *logging
+    env_file: .env.mm
+    environment:
+      - TZ=UTC
+    volumes:
+      - my-manager-db-data:/var/lib/postgresql/data
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 10s
+      retries: 3
+
+  my-manager:
     build:
       context: ./my-manager
       dockerfile: Dockerfile
-    image: remnawave-my-manager:latest
-    container_name: remnawave-my-manager
-    hostname: remnawave-my-manager
-    <<: [*common]
+    image: my-manager:latest
+    container_name: my-manager
+    hostname: my-manager
+    restart: always
+    <<: *logging
+    env_file: .env.mm
     environment:
-      - UPSTREAM_URL=http://remnawave-subscription-page:3010
-      - PASSWORDS_FILE=/data/passwords.json
-      # ВАЖНО: сгенерируй свой секрет командой: openssl rand -hex 32
-      - SESSION_SECRET=${AUTH_PROXY_SECRET}
-      - SESSION_TTL_HOURS=24
-      - PANEL_URL=${PANEL_URL}
-      - PANEL_API_TOKEN=${PANEL_API_TOKEN}
-    volumes:
-      - ./my-manager-data:/data
+      - DB_HOST=my-manager-db
+      - DB_PORT=5432
+    networks:
+      - app-network
     depends_on:
-      - remnawave-subscription-page
+      my-manager-db:
+        condition: service_healthy
+      remnawave-subscription-page:
+        condition: service_started
 
 networks:
   app-network:
@@ -127,4 +146,7 @@ networks:
 volumes:
   remnawave-db-data:
     name: remnawave-db-data
+    driver: local
+  my-manager-db-data:
+    name: my-manager-db-data
     driver: local

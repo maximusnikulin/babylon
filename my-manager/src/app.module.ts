@@ -1,10 +1,28 @@
 import { Module, MiddlewareConsumer, NestModule, RequestMethod } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthService } from './auth/auth.service';
 import { PasswordsService } from './passwords/passwords.service';
 import { PasswordsController } from './passwords/passwords.controller';
 import { ProxyMiddleware } from './proxy/proxy.middleware';
+import { User } from './users/user.entity';
 
 @Module({
+  imports: [
+    TypeOrmModule.forRoot({
+      type: 'postgres',
+      host: process.env.DB_HOST || 'localhost',
+      port: parseInt(process.env.DB_PORT || '5432', 10),
+      username: process.env.POSTGRES_USER || 'my_manager',
+      password: process.env.POSTGRES_PASSWORD || '',
+      database: process.env.POSTGRES_DB || 'my_manager',
+      entities: [User],
+      migrations: ['dist/migrations/*.js'],
+      synchronize: false,
+      migrationsRun: true,
+      logging: ['error', 'migration'],
+    }),
+    TypeOrmModule.forFeature([User]),
+  ],
   controllers: [PasswordsController],
   providers: [AuthService, PasswordsService, ProxyMiddleware],
 })

@@ -1,5 +1,6 @@
 .env
 .env.sub
+.env.mm
 adguard/
 nginx-data/cert/
 nginx-data/sub-cert/
