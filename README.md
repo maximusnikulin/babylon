@@ -5,8 +5,9 @@ VPN-сервер на базе Remnawave (Xray с веб-панелью) в Dock
 ## Что внутри
 
 - **Remnawave** — панель управления Xray: VLESS + Reality, управление пользователями, мониторинг
-- **Nginx** — HTTPS reverse proxy для панели и страницы подписки на порту 2053
-- **Remnawave Subscription Page** — страница подписки (опционально)
+- **Nginx** — HTTPS reverse proxy для панели и страницы подписки на порту 443
+- **Remnawave Subscription Page** — страница подписки
+- **my-manager** — NestJS-сервис: Telegram бот для самостоятельного получения подписки, управление паролями пользователей
 
 ## Быстрый старт
 
@@ -37,6 +38,27 @@ docker compose up -d
 5. Создать inbound (VLESS + Reality) через панель
 6. Добавить пользователей и получить ссылки для подключения
 
+## my-manager
+
+Дополнительный сервис для автоматизации работы с пользователями.
+
+### Функциональность
+
+- **Telegram бот** — пользователь отправляет `/start`, нажимает кнопку → автоматически создаётся аккаунт в Remnawave и отправляется ссылка на подписку с паролем
+- **Прокси с авторизацией** — доступ к странице подписки защищён паролем (сессионная кука)
+- **REST API** `PUT /api/passwords/:token` — (пере)генерировать пароль для пользователя (защищён `ADMIN_API_KEY`)
+
+Пароль хранится только в виде sha256-хеша, plaintext отдаётся пользователю один раз.
+
+### Запуск
+
+```bash
+cd my-manager
+cp .env.sample .env
+# заполнить .env (SESSION_SECRET, ADMIN_API_KEY, PANEL_URL, PANEL_API_TOKEN, SUB_PANEL_URL, TELEGRAM_BOT_TOKEN, POSTGRES_*)
+docker compose up -d
+```
+
 ## Управление
 
 Всё управление через веб-панель (`https://<домен>:443`):
@@ -44,13 +66,6 @@ docker compose up -d
 - Настройка протоколов и routing
 - Мониторинг трафика и нод
 - Генерация ссылок для клиентов
-
-## Порты
-
-| Порт | Сервис | Описание |
-|------|--------|----------|
-| 443 | remnawave-nginx → remnawave | Панель управления (HTTPS) |
-| 443 | remnawave-nginx → remnawave-subscription-page | Страница подписки (HTTPS, `/sub/`) |
 
 ## Структура
 
@@ -64,16 +79,21 @@ babylon/
 │   │   ├── ssl-common.conf      # общие SSL параметры (протоколы, шифры, stapling)
 │   │   └── gzip.conf            # настройки сжатия
 │   └── cert/                    # SSL-сертификаты (в .gitignore)
-│       ├── fullchain.pem        # сертификат панели
-│       ├── privkey.key          # ключ панели
-│       ├── <prefix>.fullchain.pem  # сертификат с префиксом (например sub.fullchain.pem)
-│       └── <prefix>.privkey.key    # ключ с префиксом
-└── scripts/
-    ├── gen-env.sh               # генерация .env с рандомными секретами
-    ├── gen-cert.sh              # выпуск Let's Encrypt сертификата через acme.sh
-    ├── gen-node.sh              # создание ~/remnawave-node/docker-compose.yml для ноды
-    ├── update-geo.sh            # скачать geoip.dat/geosite.dat в geo-data/
-    └── rerun-and-cron.sh        # настройка cron на хосте
+├── scripts/
+│   ├── gen-env.sh               # генерация .env с рандомными секретами
+│   ├── gen-cert.sh              # выпуск Let's Encrypt сертификата через acme.sh
+│   ├── gen-node.sh              # создание ~/remnawave-node/docker-compose.yml для ноды
+│   ├── update-geo.sh            # скачать geoip.dat/geosite.dat в geo-data/
+│   └── rerun-and-cron.sh        # настройка cron на хосте
+└── my-manager/                  # NestJS-сервис управления пользователями
+    ├── docker-compose.yml       # my-manager + my-manager-db
+    ├── .env.sample
+    └── src/
+        ├── telegram/            # Telegram бот (telegraf)
+        ├── passwords/           # управление паролями
+        ├── proxy/               # reverse proxy с авторизацией
+        ├── users/               # User entity + миграции
+        └── auth/                # HMAC-сессии
 ```
 
 ## SSL-сертификат
@@ -87,8 +107,6 @@ babylon/
 ./scripts/gen-cert.sh -f                     # принудительный перевыпуск
 ```
 
-Скрипт последовательно запрашивает: домен → email → префикс (Enter — без префикса).
-
 | Флаг | Описание | По умолчанию |
 |------|----------|--------------|
 | `-d` | Домен | интерактивный ввод |
@@ -96,9 +114,7 @@ babylon/
 | `-p` | Префикс для имён файлов | интерактивный ввод |
 | `-f` | Принудительный перевыпуск | — |
 
-Сертификаты сохраняются в `nginx-data/cert/`.
-
-Если `acme.sh` не установлен — установится автоматически.
+Сертификаты сохраняются в `nginx-data/cert/`. Если `acme.sh` не установлен — установится автоматически.
 
 > Порт 8443 должен быть открыт на время выпуска сертификата.
 
