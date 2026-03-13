@@ -3,18 +3,24 @@ import {
   OnApplicationBootstrap,
   OnApplicationShutdown,
   Logger,
+  Inject,
+  forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Telegraf, Markup } from 'telegraf';
+import { Cron } from '@nestjs/schedule';
 import { request as undiciRequest } from 'undici';
 import { User } from '../users/user.entity';
+import { UserService } from '../users/user.service';
 import { PasswordsService } from '../passwords/passwords.service';
+import { YookassaService } from '../payment/yookassa.service';
 
 const PANEL_URL = process.env.PANEL_URL || '';
 const PANEL_API_TOKEN = process.env.PANEL_API_TOKEN || '';
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const SUB_PANEL_URL = process.env.SUB_PANEL_URL || '';
+const PAY_BASE_URL = process.env.PAY_BASE_URL || '';
 
 @Injectable()
 export class TelegramBotService
@@ -26,7 +32,10 @@ export class TelegramBotService
   constructor(
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    private readonly userService: UserService,
     private readonly passwordsService: PasswordsService,
+    @Inject(forwardRef(() => YookassaService))
+    private readonly yookassa: YookassaService,
   ) {}
 
   onApplicationBootstrap() {
@@ -43,6 +52,10 @@ export class TelegramBotService
     this.bot?.stop('SIGTERM');
   }
 
+  async sendMessage(chatId: string, text: string): Promise<void> {
+    await this.bot?.telegram.sendMessage(chatId, text);
+  }
+
   private registerHandlers() {
     this.bot.start((ctx) =>
       ctx.reply(
@@ -52,6 +65,47 @@ export class TelegramBotService
         ]),
       ),
     );
+
+    this.bot.command('me', async (ctx) => {
+      const tgUser = ctx.from;
+      if (!tgUser) return;
+
+      const user = await this.userRepo.findOne({
+        where: { telegramId: tgUser.id.toString() },
+      });
+      if (!user) {
+        await ctx.reply('Ты ещё не зарегистрирован. Нажми /start, чтобы начать.');
+        return;
+      }
+
+      const subUrl = `${SUB_PANEL_URL}/${user.shortUuid ?? user.rmnwId}`;
+      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${user.rmnwId}`;
+
+      let expireText = '';
+      let showPayButton = false;
+      try {
+        const expireAt = await this.userService.getUserExpireAt(user.rmnwId);
+        if (expireAt) {
+          const formatted = expireAt.toLocaleDateString('ru-RU', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+            timeZone: 'Europe/Moscow',
+          });
+          expireText = `\nПодписка действует до: ${formatted}`;
+          showPayButton = this.userService.isExpiringSoon(expireAt);
+        }
+      } catch {
+        // не критично — покажем без даты
+      }
+
+      await ctx.reply(
+        `Твоя страница подписки:\n${subUrl}${expireText}`,
+        showPayButton
+          ? Markup.inlineKeyboard([Markup.button.url('💳 Оплатить подписку (1 мес.)', payUrl)])
+          : {},
+      );
+    });
 
     this.bot.action('start_using', async (ctx) => {
       const tgUser = ctx.from;
@@ -64,7 +118,24 @@ export class TelegramBotService
       });
       if (existing) {
         const subUrl = `${SUB_PANEL_URL}/${existing.shortUuid ?? existing.rmnwId}`;
-        await ctx.reply(`Твоя подписка уже активна:\n${subUrl}`);
+        const payUrl = `${PAY_BASE_URL}/api/pay?userId=${existing.rmnwId}`;
+
+        let showPayButton = false;
+        try {
+          const expireAt = await this.userService.getUserExpireAt(existing.rmnwId);
+          if (expireAt) {
+            showPayButton = this.userService.isExpiringSoon(expireAt);
+          }
+        } catch {
+          // не критично
+        }
+
+        await ctx.reply(
+          `Твоя подписка уже активна:\n${subUrl}`,
+          showPayButton
+            ? Markup.inlineKeyboard([Markup.button.url('💳 Оплатить подписку (1 мес.)', payUrl)])
+            : {},
+        );
         return;
       }
 
@@ -125,9 +196,46 @@ export class TelegramBotService
       }
 
       const subUrl = `${SUB_PANEL_URL}/${userShortUuid}`;
+      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${userUuid}`;
       await ctx.reply(
-        `Вот твоя ссылка на подписку:\n${subUrl}${password ? `\n\nПароль: ${password}` : ''}`,
+        `Вот твоя ссылка на подписку:\n${subUrl}${password ? `\n\nПароль: ${password}` : ''}\n\nПробный период — 7 дней. После окончания оплати подписку, чтобы продолжить пользоваться.`,
+        Markup.inlineKeyboard([
+          Markup.button.url('💳 Оплатить подписку (1 мес.)', payUrl),
+        ]),
       );
     });
+  }
+
+  @Cron('0 10 * * *')
+  async notifyExpiringUsers(): Promise<void> {
+    if (!this.bot) return;
+
+    let expiring: Array<{ shortUuid: string; rmnwId: string }>;
+    try {
+      expiring = await this.userService.getUsersExpiringSoon();
+    } catch (err) {
+      this.logger.error('Failed to fetch expiring users', err);
+      return;
+    }
+
+    for (const { shortUuid, rmnwId } of expiring) {
+      const user = await this.userRepo.findOne({ where: { shortUuid } });
+      if (!user?.telegramId) continue;
+
+      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${rmnwId}`;
+      try {
+        await this.bot.telegram.sendMessage(
+          user.telegramId,
+          '⏳ Твоя подписка истекает завтра!\nОплати, чтобы не потерять доступ.',
+          {
+            reply_markup: Markup.inlineKeyboard([
+              Markup.button.url('💳 Продлить', payUrl),
+            ]).reply_markup,
+          },
+        );
+      } catch (err) {
+        this.logger.warn(`Failed to notify user ${user.telegramId}`, err);
+      }
+    }
   }
 }

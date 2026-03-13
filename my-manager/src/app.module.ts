@@ -1,14 +1,19 @@
 import { Module, MiddlewareConsumer, NestModule, RequestMethod } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AuthService } from './auth/auth.service';
 import { PasswordsService } from './passwords/passwords.service';
 import { PasswordsController } from './passwords/passwords.controller';
 import { ProxyMiddleware } from './proxy/proxy.middleware';
 import { TelegramBotService } from './telegram/telegram-bot.service';
+import { YookassaService } from './payment/yookassa.service';
+import { PaymentController } from './payment/payment.controller';
 import { User } from './users/user.entity';
+import { UserService } from './users/user.service';
 
 @Module({
   imports: [
+    ScheduleModule.forRoot(),
     TypeOrmModule.forRoot({
       type: 'postgres',
       host: process.env.DB_HOST || 'localhost',
@@ -24,8 +29,8 @@ import { User } from './users/user.entity';
     }),
     TypeOrmModule.forFeature([User]),
   ],
-  controllers: [PasswordsController],
-  providers: [AuthService, PasswordsService, ProxyMiddleware, TelegramBotService],
+  controllers: [PasswordsController, PaymentController],
+  providers: [AuthService, PasswordsService, ProxyMiddleware, TelegramBotService, YookassaService, UserService],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
