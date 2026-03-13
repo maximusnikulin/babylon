@@ -70,10 +70,39 @@ docker compose up -d
 | `PAY_BASE_URL` | Базовый URL сервиса (например `https://example.com`) |
 | `POSTGRES_USER/PASSWORD/DB` | Параметры БД |
 
+### Переменные окружения (дополнительно)
+
+| Переменная | Описание |
+|---|---|
+| `ADMIN_TELEGRAM_ID` | Telegram ID администратора для уведомлений об ошибках (узнать у `@userinfobot`) |
+
 ### Настройка YooKassa
 
 1. Заполнить `YOOKASSA_SHOP_ID`, `YOOKASSA_SECRET_KEY`, `BOT_RETURN_URL`, `PAY_BASE_URL` в `.env`
 2. В личном кабинете YooKassa настроить webhook: `https://<host>/api/webhook/yookassa`
+
+### Разработка локально (ngrok)
+
+YooKassa требует HTTPS для webhook. Для локальной разработки используй [ngrok](https://ngrok.com):
+
+```bash
+brew install ngrok
+ngrok http 3000
+```
+
+Ngrok выдаст URL вида `https://abc123.ngrok-free.app` — используй его в `.env` и в настройках YooKassa:
+
+```env
+PAY_BASE_URL=https://abc123.ngrok-free.app
+```
+
+Webhook в кабинете YooKassa: `https://abc123.ngrok-free.app/api/webhook/yookassa`
+
+> URL меняется при каждом перезапуске ngrok (бесплатный план). Для постоянного адреса — платный аккаунт.
+
+### Отладка оплаты
+
+Команда `/pay_debug` в боте показывает кнопку оплаты без проверки срока подписки — удобно для тестирования платёжного флоу.
 
 ### Запуск
 
