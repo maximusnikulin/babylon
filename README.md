@@ -44,18 +44,43 @@ docker compose up -d
 
 ### Функциональность
 
-- **Telegram бот** — пользователь отправляет `/start`, нажимает кнопку → автоматически создаётся аккаунт в Remnawave и отправляется ссылка на подписку с паролем
+- **Telegram бот** — пользователь отправляет `/start`, нажимает кнопку → автоматически создаётся аккаунт в Remnawave с 7-дневным пробным периодом, отправляется ссылка на подписку с паролем
+  - `/me` — показывает ссылку на подписку, дату окончания и кнопку оплаты (только если осталось ≤ 1 дня)
+- **Оплата через YooKassa** — `GET /api/pay?userId=<rmnwId>` создаёт платёж и редиректит на страницу оплаты; после успешной оплаты webhook продлевает подписку на 30 дней и уведомляет пользователя
+- **Cron-уведомления** — каждый день в 10:00 UTC бот отправляет напоминание пользователям, у которых подписка истекает в течение суток
 - **Прокси с авторизацией** — доступ к странице подписки защищён паролем (сессионная кука)
 - **REST API** `PUT /api/passwords/:token` — (пере)генерировать пароль для пользователя (защищён `ADMIN_API_KEY`)
 
 Пароль хранится только в виде sha256-хеша, plaintext отдаётся пользователю один раз.
+
+### Переменные окружения
+
+| Переменная | Описание |
+|---|---|
+| `SESSION_SECRET` | HMAC-секрет для сессий |
+| `ADMIN_API_KEY` | API-ключ для REST эндпоинтов |
+| `PANEL_URL` | URL Remnawave backend |
+| `PANEL_API_TOKEN` | Bearer токен Remnawave API |
+| `SUB_PANEL_URL` | Базовый URL страницы подписки |
+| `TELEGRAM_BOT_TOKEN` | Токен Telegram бота |
+| `YOOKASSA_SHOP_ID` | ID магазина YooKassa |
+| `YOOKASSA_SECRET_KEY` | Секретный ключ YooKassa |
+| `SUBSCRIPTION_PRICE` | Цена подписки в рублях (по умолчанию `199.00`) |
+| `BOT_RETURN_URL` | URL возврата после оплаты (например `https://t.me/<botname>`) |
+| `PAY_BASE_URL` | Базовый URL сервиса (например `https://example.com`) |
+| `POSTGRES_USER/PASSWORD/DB` | Параметры БД |
+
+### Настройка YooKassa
+
+1. Заполнить `YOOKASSA_SHOP_ID`, `YOOKASSA_SECRET_KEY`, `BOT_RETURN_URL`, `PAY_BASE_URL` в `.env`
+2. В личном кабинете YooKassa настроить webhook: `https://<host>/api/webhook/yookassa`
 
 ### Запуск
 
 ```bash
 cd my-manager
 cp .env.sample .env
-# заполнить .env (SESSION_SECRET, ADMIN_API_KEY, PANEL_URL, PANEL_API_TOKEN, SUB_PANEL_URL, TELEGRAM_BOT_TOKEN, POSTGRES_*)
+# заполнить .env
 docker compose up -d
 ```
 
@@ -90,9 +115,10 @@ babylon/
     ├── .env.sample
     └── src/
         ├── telegram/            # Telegram бот (telegraf)
+        ├── payment/             # YooKassa интеграция + PaymentController
         ├── passwords/           # управление паролями
         ├── proxy/               # reverse proxy с авторизацией
-        ├── users/               # User entity + миграции
+        ├── users/               # User entity, UserService, миграции
         └── auth/                # HMAC-сессии
 ```
 
