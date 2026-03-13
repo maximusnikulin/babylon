@@ -96,7 +96,7 @@ export class ProxyMiddleware implements NestMiddleware {
     }
 
     // No password set for this token — open access
-    if (!this.passwords.hasPassword(userToken)) {
+    if (!(await this.passwords.hasPassword(userToken))) {
       await this.proxyRequest(req, res, userToken, restPath);
       return;
     }
@@ -132,8 +132,8 @@ export class ProxyMiddleware implements NestMiddleware {
       next.startsWith(`/${userToken}`) && !next.includes('//') ? next : `/${userToken}`;
 
     if (
-      !this.passwords.hasPassword(userToken) ||
-      !this.passwords.checkPassword(userToken, password)
+      !(await this.passwords.hasPassword(userToken)) ||
+      !(await this.passwords.checkPassword(userToken, password))
     ) {
       res
         .status(401)

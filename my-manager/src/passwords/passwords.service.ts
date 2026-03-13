@@ -1,82 +1,48 @@
 import { Injectable } from '@nestjs/common';
-import * as fs from 'fs';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import * as crypto from 'crypto';
+import { User } from '../users/user.entity';
 
 @Injectable()
 export class PasswordsService {
-  private readonly passwordsFile: string;
-  private readonly plaintextFile: string;
+  constructor(
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+  ) {}
 
-  constructor() {
-    this.passwordsFile = process.env.PASSWORDS_FILE || '/data/passwords.json';
-    this.plaintextFile = process.env.PLAINTEXT_FILE || '/data/passwords_plain.json';
+  private findByToken(token: string): Promise<User | null> {
+    return this.userRepo.findOne({
+      where: [{ shortUuid: token }, { rmnwId: token }],
+    });
   }
 
-  private load(): Record<string, string> {
-    try {
-      if (fs.existsSync(this.passwordsFile)) {
-        return JSON.parse(fs.readFileSync(this.passwordsFile, 'utf-8'));
-      }
-    } catch {}
-    return {};
+  async hasPassword(userToken: string): Promise<boolean> {
+    const user = await this.findByToken(userToken);
+    return user?.passwordHash != null;
   }
 
-  private loadPlaintext(): Record<string, string> {
-    try {
-      if (fs.existsSync(this.plaintextFile)) {
-        return JSON.parse(fs.readFileSync(this.plaintextFile, 'utf-8'));
-      }
-    } catch {}
-    return {};
-  }
-
-  private save(data: Record<string, string>): void {
-    fs.writeFileSync(this.passwordsFile, JSON.stringify(data, null, 2), 'utf-8');
-  }
-
-  private savePlaintext(data: Record<string, string>): void {
-    fs.writeFileSync(this.plaintextFile, JSON.stringify(data, null, 2), 'utf-8');
-  }
-
-  hasPassword(userToken: string): boolean {
-    return userToken in this.load();
-  }
-
-  checkPassword(userToken: string, password: string): boolean {
-    const passwords = this.load();
-    const stored = passwords[userToken];
-    if (!stored) return false;
-
+  async checkPassword(userToken: string, password: string): Promise<boolean> {
+    const user = await this.findByToken(userToken);
+    if (!user?.passwordHash) return false;
     const hash = crypto.createHash('sha256').update(password).digest('hex');
     try {
-      return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(stored));
+      return crypto.timingSafeEqual(
+        Buffer.from(hash),
+        Buffer.from(user.passwordHash),
+      );
     } catch {
       return false;
     }
   }
 
-  setPassword(token: string): string {
+  async setPassword(token: string): Promise<string | null> {
+    const user = await this.findByToken(token);
+    if (!user) return null;
     const password = crypto.randomBytes(9).toString('base64').slice(0, 12);
     const hash = crypto.createHash('sha256').update(password).digest('hex');
-
-    const hashes = this.load();
-    hashes[token] = hash;
-    this.save(hashes);
-
-    const plain = this.loadPlaintext();
-    plain[token] = password;
-    this.savePlaintext(plain);
-
+    user.passwordHash = hash;
+    await this.userRepo.save(user);
     return password;
-  }
-
-  listPasswords(): Array<{ token: string; password: string }> {
-    const plain = this.loadPlaintext();
-    return Object.entries(plain).map(([token, password]) => ({ token, password }));
-  }
-
-  getPassword(token: string): string | null {
-    const plain = this.loadPlaintext();
-    return plain[token] ?? null;
   }
 }

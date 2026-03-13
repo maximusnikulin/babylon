@@ -17,6 +17,12 @@ export class User {
   @Column({ type: 'varchar', length: 64, nullable: true, name: 'password_hash' })
   passwordHash: string | null;
 
+  @Column({ type: 'bigint', nullable: true, name: 'telegram_id', unique: true })
+  telegramId: string | null;
+
+  @Column({ type: 'varchar', length: 32, nullable: true, name: 'short_uuid', unique: true })
+  shortUuid: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

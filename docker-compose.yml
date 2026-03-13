@@ -98,46 +98,6 @@ services:
     ports:
       - "127.0.0.1:3010:3010"
 
-  my-manager-db:
-    image: postgres:17.6
-    container_name: my-manager-db
-    hostname: my-manager-db
-    restart: always
-    <<: *logging
-    env_file: .env.mm
-    environment:
-      - TZ=UTC
-    volumes:
-      - my-manager-db-data:/var/lib/postgresql/data
-    networks:
-      - app-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 3s
-      timeout: 10s
-      retries: 3
-
-  my-manager:
-    build:
-      context: ./my-manager
-      dockerfile: Dockerfile
-    image: my-manager:latest
-    container_name: my-manager
-    hostname: my-manager
-    restart: always
-    <<: *logging
-    env_file: .env.mm
-    environment:
-      - DB_HOST=my-manager-db
-      - DB_PORT=5432
-    networks:
-      - app-network
-    depends_on:
-      my-manager-db:
-        condition: service_healthy
-      remnawave-subscription-page:
-        condition: service_started
-
 networks:
   app-network:
     name: app-network
@@ -146,7 +106,4 @@ networks:
 volumes:
   remnawave-db-data:
     name: remnawave-db-data
-    driver: local
-  my-manager-db-data:
-    name: my-manager-db-data
     driver: local

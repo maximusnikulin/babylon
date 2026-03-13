@@ -1,4 +1,4 @@
-import { Controller, Get, Put, Param, UseGuards, NotFoundException } from '@nestjs/common';
+import { Controller, Put, Param, UseGuards, NotFoundException } from '@nestjs/common';
 import { PasswordsService } from './passwords.service';
 import { ApiGuard } from '../auth/api.guard';
 
@@ -8,21 +8,10 @@ export class PasswordsController {
   constructor(private readonly passwordsService: PasswordsService) {}
 
   @Put(':token')
-  setPassword(@Param('token') token: string) {
-    const password = this.passwordsService.setPassword(token);
-    return { token, password };
-  }
-
-  @Get()
-  listPasswords() {
-    return this.passwordsService.listPasswords();
-  }
-
-  @Get(':token')
-  getPassword(@Param('token') token: string) {
-    const password = this.passwordsService.getPassword(token);
+  async setPassword(@Param('token') token: string) {
+    const password = await this.passwordsService.setPassword(token);
     if (password === null) {
-      throw new NotFoundException(`Token not found`);
+      throw new NotFoundException(`User not found`);
     }
     return { token, password };
   }

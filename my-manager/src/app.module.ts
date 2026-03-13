@@ -4,6 +4,7 @@ import { AuthService } from './auth/auth.service';
 import { PasswordsService } from './passwords/passwords.service';
 import { PasswordsController } from './passwords/passwords.controller';
 import { ProxyMiddleware } from './proxy/proxy.middleware';
+import { TelegramBotService } from './telegram/telegram-bot.service';
 import { User } from './users/user.entity';
 
 @Module({
@@ -24,13 +25,13 @@ import { User } from './users/user.entity';
     TypeOrmModule.forFeature([User]),
   ],
   controllers: [PasswordsController],
-  providers: [AuthService, PasswordsService, ProxyMiddleware],
+  providers: [AuthService, PasswordsService, ProxyMiddleware, TelegramBotService],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
-      .apply(ProxyMiddleware)
-      .exclude({ path: 'api/(.*)', method: RequestMethod.ALL })
-      .forRoutes({ path: '*', method: RequestMethod.ALL });
+      // .apply(ProxyMiddleware)
+      // .exclude({ path: 'api/(.*)', method: RequestMethod.ALL })
+      // .forRoutes({ path: '*', method: RequestMethod.ALL });
   }
 }
