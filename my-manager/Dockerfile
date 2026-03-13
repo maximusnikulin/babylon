@@ -14,8 +14,6 @@ WORKDIR /app
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
-COPY manage-passwords.mjs ./
-
 RUN mkdir -p /data
 
 EXPOSE 8080

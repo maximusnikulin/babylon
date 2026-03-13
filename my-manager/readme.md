@@ -1,99 +1,49 @@
-# Auth Proxy для Remnawave Subscription Page
+# my-manager
 
-Защита страниц подписки паролём — у каждого пользователя свой пароль по его токену.
+NestJS-сервис для управления пользователями VPN-подписок.
 
-## Структура файлов
+## Функциональность
 
-```
-babylon/
-├── auth-proxy/
-│   ├── src/
-│   │   ├── main.ts
-│   │   ├── app.module.ts
-│   │   ├── auth/auth.service.ts
-│   │   ├── passwords/passwords.service.ts
-│   │   └── proxy/
-│   │       ├── proxy.middleware.ts
-│   │       └── login.html.ts
-│   ├── manage-passwords.mjs
-│   ├── package.json
-│   ├── tsconfig.json
-│   ├── nest-cli.json
-│   └── Dockerfile
-└── auth-proxy-data/            ← создастся автоматически
-    ├── passwords.json          ← хеши паролей (для proxy)
-    └── passwords_plain.json    ← пароли в открытом виде (для тебя)
-```
+- **Telegram бот** — `/start` создаёт аккаунт в Remnawave с 7-дневным пробным периодом
+  - `/me` — страница подписки, дата окончания, кнопка оплаты (если осталось ≤ 1 дня)
+  - `/pay_debug` — кнопка оплаты без проверки срока (для тестирования)
+- **Оплата через YooKassa** — `GET /api/pay?userId=<rmnwId>` → редирект на YooKassa → webhook продлевает подписку на 30 дней
+- **Cron-уведомления** — каждый день в 10:00 UTC напоминание пользователям с истекающей подпиской
+- **REST API** `PUT /api/passwords/:token` — (пере)генерировать пароль (защищён `ADMIN_API_KEY`)
 
 ## Запуск
 
 ```bash
-docker compose build remnawave-auth-proxy
-docker compose up -d remnawave-auth-proxy remnawave-nginx
+cp .env.sample .env
+# заполнить .env
+docker compose up -d
 ```
-
-## Управление паролями
-
-Скрипт `manage-passwords.mjs` запускается с хоста (нужен Node.js 18+).
-
-```bash
-# Установить пароль (или сгенерировать автоматически)
-node auth-proxy/manage-passwords.mjs set T7GwHDNk4kGPwe80
-node auth-proxy/manage-passwords.mjs set T7GwHDNk4kGPwe80 mypassword123
-
-# Список всех токенов с паролями
-node auth-proxy/manage-passwords.mjs list
-
-# Показать пароль конкретного токена
-node auth-proxy/manage-passwords.mjs show T7GwHDNk4kGPwe80
-
-# Удалить пароль (открыть доступ)
-node auth-proxy/manage-passwords.mjs remove T7GwHDNk4kGPwe80
-```
-
-Или запустить внутри контейнера:
-
-```bash
-docker compose exec remnawave-auth-proxy node manage-passwords.mjs list
-```
-
-## Как работает
-
-```
-Пользователь/Приложение → nginx (443) → auth-proxy:8080 → subscription-page:3010
-```
-
-### Браузер (сессионная кука)
-
-1. Заходит на `https://sub.domain.com/TOKEN`
-2. Auth-proxy проверяет куку `sub_session`
-3. Нет куки → редирект на `/TOKEN/login` (форма ввода пароля)
-4. После верного пароля → кука (httponly + secure, TTL 24 часа)
-5. Последующие запросы идут напрямую на subscription-page
-
-### VPN-приложения (query param `?token=`)
-
-Добавь `?token=ПАРОЛЬ` к URL подписки:
-
-```
-https://sub.domain.com/TOKEN?token=ПАРОЛЬ
-```
-
-Приложение передаёт пароль в URL, `?token=` вырезается перед проксированием на upstream.
 
 ## Переменные окружения
 
-| Переменная         | По умолчанию                               | Описание                        |
-|--------------------|--------------------------------------------|---------------------------------|
-| `UPSTREAM_URL`     | `http://remnawave-subscription-page:3010`  | Адрес subscription-page         |
-| `PASSWORDS_FILE`   | `/data/passwords.json`                     | Файл с хешами паролей           |
-| `SESSION_SECRET`   | случайный при старте                       | HMAC-ключ для сессий            |
-| `SESSION_TTL_HOURS`| `24`                                       | Срок жизни сессионной куки      |
+| Переменная | Описание |
+|---|---|
+| `SESSION_SECRET` | HMAC-секрет для сессий (`openssl rand -hex 32`) |
+| `ADMIN_API_KEY` | API-ключ для REST эндпоинтов |
+| `PANEL_URL` | URL Remnawave backend |
+| `PANEL_API_TOKEN` | Bearer токен Remnawave API |
+| `SUB_PANEL_URL` | Базовый URL страницы подписки |
+| `TELEGRAM_BOT_TOKEN` | Токен Telegram бота |
+| `ADMIN_TELEGRAM_ID` | Telegram ID администратора для уведомлений об ошибках |
+| `YOOKASSA_SHOP_ID` | ID магазина YooKassa |
+| `YOOKASSA_SECRET_KEY` | Секретный ключ YooKassa |
+| `SUBSCRIPTION_PRICE` | Цена подписки в рублях (по умолчанию `199.00`) |
+| `BOT_RETURN_URL` | URL возврата после оплаты (например `https://t.me/<botname>`) |
+| `PAY_BASE_URL` | Базовый URL сервиса (например `https://example.com`) |
+| `POSTGRES_USER/PASSWORD/DB` | Параметры БД |
 
-## Безопасность
+## Локальная разработка (ngrok)
 
-- Пароли хранятся как SHA-256 хеши
-- Сессионные токены подписаны HMAC-SHA256
-- Кука: httponly + secure (только HTTPS)
-- `?token=` вырезается из URL перед проксированием
-- При рестарте контейнера без `SESSION_SECRET` — все сессии инвалидируются
+YooKassa требует HTTPS для webhook:
+
+```bash
+brew install ngrok
+ngrok http 3000
+# → PAY_BASE_URL=https://abc123.ngrok-free.app
+# → webhook в YooKassa: https://abc123.ngrok-free.app/api/webhook/yookassa
+```
