@@ -107,6 +107,25 @@ export class TelegramBotService
       );
     });
 
+    this.bot.command('pay_debug', async (ctx) => {
+      const tgUser = ctx.from;
+      if (!tgUser) return;
+
+      const user = await this.userRepo.findOne({
+        where: { telegramId: tgUser.id.toString() },
+      });
+      if (!user) {
+        await ctx.reply('Ты ещё не зарегистрирован. Нажми /start, чтобы начать.');
+        return;
+      }
+
+      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${user.rmnwId}&debug=1`;
+      await ctx.reply(
+        '[DEBUG] Кнопка оплаты без проверки подписки (/pay_debug):',
+        Markup.inlineKeyboard([Markup.button.url('💳 Оплатить подписку (1 мес.)', payUrl)]),
+      );
+    });
+
     this.bot.action('start_using', async (ctx) => {
       const tgUser = ctx.from;
       if (!tgUser) return;

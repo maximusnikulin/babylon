@@ -70,13 +70,13 @@ export class UserService {
     const base = currentExpireAt > new Date() ? currentExpireAt : new Date();
     const newExpireAt = new Date(base.getTime() + 30 * 24 * 60 * 60 * 1000);
 
-    const patchResp = await undiciRequest(`${PANEL_URL}/api/users/${rmnwId}`, {
+    const patchResp = await undiciRequest(`${PANEL_URL}/api/users`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${PANEL_API_TOKEN}`,
       },
-      body: JSON.stringify({ expireAt: newExpireAt.toISOString() }),
+      body: JSON.stringify({ uuid: rmnwId, expireAt: newExpireAt.toISOString() }),
     });
 
     if (patchResp.statusCode !== 200) {
