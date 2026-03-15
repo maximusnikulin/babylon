@@ -186,22 +186,22 @@ export class TelegramBotService
       if (!tgUser || !this.isAdmin(tgUser.id)) return;
 
       const args = ctx.message.text.split(' ').slice(1);
-      const shortUuid = args[0]?.trim();
-      if (!shortUuid) {
-        await ctx.reply('Использование: /remove <shortUUID>');
+      const telegramId = args[0]?.trim();
+      if (!telegramId) {
+        await ctx.reply('Использование: /remove <telegramId>');
         return;
       }
 
       try {
-        await this.userService.deleteUser(shortUuid);
+        await this.userService.deleteUser(telegramId);
       } catch (err) {
-        this.logger.error(`Failed to delete user shortUuid=${shortUuid}`, err);
+        this.logger.error(`Failed to delete user telegramId=${telegramId}`, err);
         await ctx.reply(`Ошибка: ${(err as Error).message}`);
         return;
       }
 
-      this.logger.log(`User shortUuid=${shortUuid} deleted by admin ${tgUser.id}`);
-      await ctx.reply(`Пользователь ${shortUuid} удалён.`);
+      this.logger.log(`User telegramId=${telegramId} deleted by admin ${tgUser.id}`);
+      await ctx.reply(`Пользователь ${telegramId} удалён.`);
     });
 
     this.bot.action(ACTION_START_USING, async (ctx) => {

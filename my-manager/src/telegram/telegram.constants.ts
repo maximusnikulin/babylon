@@ -4,7 +4,7 @@ export const CMD_START = { command: 'start', description: 'Начать' };
 export const CMD_ME = { command: 'me', description: 'Моя подписка' };
 export const CMD_REMIND_ME = { command: 'remind_me', description: 'Разослать уведомления истекающим' };
 export const CMD_PAY_DEBUG = { command: 'pay_debug', description: 'Кнопка оплаты (debug)' };
-export const CMD_REMOVE = { command: 'remove', description: 'Удалить пользователя по shortUUID' };
+export const CMD_REMOVE = { command: 'remove', description: 'Удалить пользователя по telegramId' };
 
 export const BTN_START = 'Начать пользоваться';
 export const BTN_PAY = '💳 Оплатить подписку на 1 месяц -179 руб';
