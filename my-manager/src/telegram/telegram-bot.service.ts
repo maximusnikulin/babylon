@@ -232,7 +232,7 @@ export class TelegramBotService
             telegramId: tgUser.id,
             username: tgUser.username ?? `user_${tgUser.id}`,
             expireAt,
-            internalSquad: { uuid: '1c86e4ed-1bad-4d3e-9c60-1e603bff5ed5' },
+            activeInternalSquads: [{ uuid: '1c86e4ed-1bad-4d3e-9c60-1e603bff5ed5' }],
           }),
         });
         if (resp.statusCode !== 201) {
