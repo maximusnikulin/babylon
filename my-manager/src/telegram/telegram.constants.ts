@@ -1,0 +1,31 @@
+export const ACTION_START_USING = 'start_using';
+
+export const BTN_START = 'Начать пользоваться';
+export const BTN_PAY = '💳 Оплатить подписку на 1 месяц -179 руб';
+
+export const MSG_WELCOME =
+  'Пока ты читаешь это сообщение, JuluVPN уже мог бы тебя подключить 😄 ' +
+  'Никаких инструкций на 40 страниц, никакого "позвони в поддержку" — ' +
+  'просто нажал кнопку и летишь на полной скорости 🚀 ' +
+  'И да, стоит это меньше, чем ты тратишь на кофе по дороге на работу ☕';
+
+export const MSG_NOT_REGISTERED =
+  'Ты ещё не зарегистрирован. Нажми /start, чтобы начать.';
+
+export const MSG_SUBSCRIPTION_ERROR =
+  'Произошла ошибка при создании подписки. Попробуй позже.';
+
+export const MSG_DEBUG_PAY =
+  '[DEBUG] Кнопка оплаты без проверки подписки (/pay_debug):';
+
+export const MSG_EXPIRY_NOTIFICATION =
+  '⏳ Твоя подписка истекает завтра!\nОплати, чтобы не потерять доступ.';
+
+export const msgExpireDate = (formatted: string) =>
+  `\nПодписка действует до: ${formatted}`;
+
+export const msgSubscriptionPage = (subUrl: string, expireText = '') =>
+  `Твоя страница подписки:\n${subUrl}${expireText}`;
+
+export const msgNewUser = (subUrl: string, password: string | null) =>
+  `Вот твоя ссылка на подписку:\n${subUrl}${password ? `\n\nПароль: ${password}` : ''}\n\nПробный период — 7 дней. После окончания оплати подписку, чтобы продолжить пользоваться.`;

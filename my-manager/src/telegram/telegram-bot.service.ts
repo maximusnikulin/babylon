@@ -15,6 +15,19 @@ import { User } from '../users/user.entity';
 import { UserService } from '../users/user.service';
 import { PasswordsService } from '../passwords/passwords.service';
 import { YookassaService } from '../payment/yookassa.service';
+import {
+  ACTION_START_USING,
+  BTN_PAY,
+  BTN_START,
+  MSG_DEBUG_PAY,
+  MSG_EXPIRY_NOTIFICATION,
+  MSG_NOT_REGISTERED,
+  MSG_SUBSCRIPTION_ERROR,
+  MSG_WELCOME,
+  msgExpireDate,
+  msgNewUser,
+  msgSubscriptionPage,
+} from './telegram.constants';
 
 const PANEL_URL = process.env.PANEL_URL || '';
 const PANEL_API_TOKEN = process.env.PANEL_API_TOKEN || '';
@@ -56,13 +69,15 @@ export class TelegramBotService
     await this.bot?.telegram.sendMessage(chatId, text);
   }
 
+  private payButton(payUrl: string) {
+    return Markup.inlineKeyboard([Markup.button.url(BTN_PAY, payUrl)]);
+  }
+
   private registerHandlers() {
     this.bot.start((ctx) =>
       ctx.reply(
-        'Привет, готов вернуться в чаты телеграмма, смотреть ютуб и вайб кодить? Тогда жми начать пользоваться',
-        Markup.inlineKeyboard([
-          Markup.button.callback('Начать пользоваться', 'start_using'),
-        ]),
+        MSG_WELCOME,
+        Markup.inlineKeyboard([Markup.button.callback(BTN_START, ACTION_START_USING)]),
       ),
     );
 
@@ -74,7 +89,7 @@ export class TelegramBotService
         where: { telegramId: tgUser.id.toString() },
       });
       if (!user) {
-        await ctx.reply('Ты ещё не зарегистрирован. Нажми /start, чтобы начать.');
+        await ctx.reply(MSG_NOT_REGISTERED);
         return;
       }
 
@@ -92,7 +107,7 @@ export class TelegramBotService
             year: 'numeric',
             timeZone: 'Europe/Moscow',
           });
-          expireText = `\nПодписка действует до: ${formatted}`;
+          expireText = msgExpireDate(formatted);
           showPayButton = this.userService.isExpiringSoon(expireAt);
         }
       } catch {
@@ -100,10 +115,8 @@ export class TelegramBotService
       }
 
       await ctx.reply(
-        `Твоя страница подписки:\n${subUrl}${expireText}`,
-        showPayButton
-          ? Markup.inlineKeyboard([Markup.button.url('💳 Оплатить подписку (1 мес.)', payUrl)])
-          : {},
+        msgSubscriptionPage(subUrl, expireText),
+        showPayButton ? this.payButton(payUrl) : {},
       );
     });
 
@@ -115,18 +128,18 @@ export class TelegramBotService
         where: { telegramId: tgUser.id.toString() },
       });
       if (!user) {
-        await ctx.reply('Ты ещё не зарегистрирован. Нажми /start, чтобы начать.');
+        await ctx.reply(MSG_NOT_REGISTERED);
         return;
       }
 
       const payUrl = `${PAY_BASE_URL}/api/pay?userId=${user.rmnwId}&debug=1`;
       await ctx.reply(
-        '[DEBUG] Кнопка оплаты без проверки подписки (/pay_debug):',
-        Markup.inlineKeyboard([Markup.button.url('💳 Оплатить подписку (1 мес.)', payUrl)]),
+        MSG_DEBUG_PAY,
+        this.payButton(payUrl),
       );
     });
 
-    this.bot.action('start_using', async (ctx) => {
+    this.bot.action(ACTION_START_USING, async (ctx) => {
       const tgUser = ctx.from;
       if (!tgUser) return;
       await ctx.answerCbQuery();
@@ -150,10 +163,8 @@ export class TelegramBotService
         }
 
         await ctx.reply(
-          `Твоя подписка уже активна:\n${subUrl}`,
-          showPayButton
-            ? Markup.inlineKeyboard([Markup.button.url('💳 Оплатить подписку (1 мес.)', payUrl)])
-            : {},
+          msgSubscriptionPage(subUrl),
+          showPayButton ? this.payButton(payUrl) : {},
         );
         return;
       }
@@ -186,9 +197,7 @@ export class TelegramBotService
         userShortUuid = json.response.shortUuid;
       } catch (err) {
         this.logger.error('Failed to create Remnawave user', err);
-        await ctx.reply(
-          'Произошла ошибка при создании подписки. Попробуй позже.',
-        );
+        await ctx.reply(MSG_SUBSCRIPTION_ERROR);
         return;
       }
 
@@ -202,9 +211,7 @@ export class TelegramBotService
         await this.userRepo.save(user);
       } catch (err) {
         this.logger.error('Failed to save user locally', err);
-        await ctx.reply(
-          'Произошла ошибка при создании подписки. Попробуй позже.',
-        );
+        await ctx.reply(MSG_SUBSCRIPTION_ERROR);
         return;
       }
 
@@ -216,12 +223,7 @@ export class TelegramBotService
 
       const subUrl = `${SUB_PANEL_URL}/${userShortUuid}`;
       const payUrl = `${PAY_BASE_URL}/api/pay?userId=${userUuid}`;
-      await ctx.reply(
-        `Вот твоя ссылка на подписку:\n${subUrl}${password ? `\n\nПароль: ${password}` : ''}\n\nПробный период — 7 дней. После окончания оплати подписку, чтобы продолжить пользоваться.`,
-        Markup.inlineKeyboard([
-          Markup.button.url('💳 Оплатить подписку (1 мес.)', payUrl),
-        ]),
-      );
+      await ctx.reply(msgNewUser(subUrl, password), this.payButton(payUrl));
     });
   }
 
@@ -245,12 +247,8 @@ export class TelegramBotService
       try {
         await this.bot.telegram.sendMessage(
           user.telegramId,
-          '⏳ Твоя подписка истекает завтра!\nОплати, чтобы не потерять доступ.',
-          {
-            reply_markup: Markup.inlineKeyboard([
-              Markup.button.url('💳 Продлить', payUrl),
-            ]).reply_markup,
-          },
+          MSG_EXPIRY_NOTIFICATION,
+          { reply_markup: this.payButton(payUrl).reply_markup },
         );
       } catch (err) {
         this.logger.warn(`Failed to notify user ${user.telegramId}`, err);
