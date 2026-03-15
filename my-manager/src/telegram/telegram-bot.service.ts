@@ -21,6 +21,7 @@ import {
   CMD_ME,
   CMD_REMIND_ME,
   CMD_PAY_DEBUG,
+  CMD_REMOVE,
   BTN_PAY,
   BTN_START,
   MSG_DEBUG_PAY,
@@ -88,7 +89,7 @@ export class TelegramBotService
 
   private async registerCommands(): Promise<void> {
     const publicCommands = [CMD_START, CMD_ME];
-    const adminCommands = [...publicCommands, CMD_REMIND_ME, CMD_PAY_DEBUG];
+    const adminCommands = [...publicCommands, CMD_REMIND_ME, CMD_PAY_DEBUG, CMD_REMOVE];
 
     await this.bot.telegram.setMyCommands(publicCommands);
 
@@ -182,6 +183,30 @@ export class TelegramBotService
       if (!ctx.from || !this.isAdmin(ctx.from.id)) return;
       const count = await this.notifyExpiringUsers();
       await ctx.reply(MSG_REMIND_ME_DONE(count));
+    });
+
+    this.bot.command('remove', async (ctx) => {
+      const tgUser = ctx.from;
+      this.logger.log(`/remove from ${tgUser?.id} (@${tgUser?.username}), isAdmin=${this.isAdmin(tgUser?.id)}`);
+      if (!tgUser || !this.isAdmin(tgUser.id)) return;
+
+      const args = ctx.message.text.split(' ').slice(1);
+      const shortUuid = args[0]?.trim();
+      if (!shortUuid) {
+        await ctx.reply('Использование: /remove <shortUUID>');
+        return;
+      }
+
+      try {
+        await this.userService.deleteUser(shortUuid);
+      } catch (err) {
+        this.logger.error(`Failed to delete user shortUuid=${shortUuid}`, err);
+        await ctx.reply(`Ошибка: ${(err as Error).message}`);
+        return;
+      }
+
+      this.logger.log(`User shortUuid=${shortUuid} deleted by admin ${tgUser.id}`);
+      await ctx.reply(`Пользователь ${shortUuid} удалён.`);
     });
 
     this.bot.action(ACTION_START_USING, async (ctx) => {

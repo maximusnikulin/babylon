@@ -1,5 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { request as undiciRequest } from 'undici';
+import { User } from './user.entity';
 
 const PANEL_URL = process.env.PANEL_URL || '';
 const PANEL_API_TOKEN = process.env.PANEL_API_TOKEN || '';
@@ -9,6 +12,11 @@ export const EXPIRY_NOTIFY_THRESHOLD_MS = 24 * 60 * 60 * 1000; // 1 day
 @Injectable()
 export class UserService {
   private readonly logger = new Logger(UserService.name);
+
+  constructor(
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+  ) {}
 
   isExpiringSoon(expireAt: Date): boolean {
     return expireAt.getTime() - Date.now() <= EXPIRY_NOTIFY_THRESHOLD_MS;
@@ -49,6 +57,25 @@ export class UserService {
         return expireAt.getTime() > Date.now() && this.isExpiringSoon(expireAt);
       })
       .map((u: any) => ({ shortUuid: u.shortUuid as string, rmnwId: u.uuid as string }));
+  }
+
+  async deleteUser(shortUuid: string): Promise<void> {
+    const user = await this.userRepo.findOne({ where: { shortUuid } });
+    if (!user) {
+      throw new Error(`User with shortUuid=${shortUuid} not found`);
+    }
+
+    const resp = await undiciRequest(`${PANEL_URL}/api/users/${user.rmnwId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${PANEL_API_TOKEN}` },
+    });
+    await resp.body.text();
+    if (resp.statusCode !== 200 && resp.statusCode !== 204) {
+      throw new Error(`Remnawave DELETE returned ${resp.statusCode}`);
+    }
+
+    await this.userRepo.remove(user);
+    this.logger.log(`Deleted user shortUuid=${shortUuid} rmnwId=${user.rmnwId}`);
   }
 
   async extendSubscription(rmnwId: string): Promise<Date> {
