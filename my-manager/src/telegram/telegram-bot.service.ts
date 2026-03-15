@@ -109,15 +109,17 @@ export class TelegramBotService
   }
 
   private registerHandlers() {
-    this.bot.start((ctx) =>
-      ctx.reply(
+    this.bot.start((ctx) => {
+      this.logger.log(`/start from ${ctx.from?.id} (@${ctx.from?.username})`);
+      return ctx.reply(
         MSG_WELCOME,
         Markup.inlineKeyboard([Markup.button.callback(BTN_START, ACTION_START_USING)]),
-      ),
-    );
+      );
+    });
 
     this.bot.command('me', async (ctx) => {
       const tgUser = ctx.from;
+      this.logger.log(`/me from ${tgUser?.id} (@${tgUser?.username})`);
       if (!tgUser) return;
 
       const user = await this.userRepo.findOne({
@@ -157,6 +159,7 @@ export class TelegramBotService
 
     this.bot.command('pay_debug', async (ctx) => {
       const tgUser = ctx.from;
+      this.logger.log(`/pay_debug from ${tgUser?.id} (@${tgUser?.username}), isAdmin=${this.isAdmin(tgUser?.id)}`);
       if (!tgUser || !this.isAdmin(tgUser.id)) return;
 
       const user = await this.userRepo.findOne({
@@ -175,6 +178,7 @@ export class TelegramBotService
     });
 
     this.bot.command('remind_me', async (ctx) => {
+      this.logger.log(`/remind_me from ${ctx.from?.id} (@${ctx.from?.username}), isAdmin=${this.isAdmin(ctx.from?.id)}, ADMIN_IDS=${[...ADMIN_IDS].join(',')}`);
       if (!ctx.from || !this.isAdmin(ctx.from.id)) return;
       const count = await this.notifyExpiringUsers();
       await ctx.reply(MSG_REMIND_ME_DONE(count));
