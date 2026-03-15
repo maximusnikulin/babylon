@@ -17,11 +17,16 @@ import { PasswordsService } from '../passwords/passwords.service';
 import { YookassaService } from '../payment/yookassa.service';
 import {
   ACTION_START_USING,
+  CMD_START,
+  CMD_ME,
+  CMD_REMIND_ME,
+  CMD_PAY_DEBUG,
   BTN_PAY,
   BTN_START,
   MSG_DEBUG_PAY,
   MSG_EXPIRY_NOTIFICATION,
   MSG_NOT_REGISTERED,
+  MSG_REMIND_ME_DONE,
   MSG_SUBSCRIPTION_ERROR,
   MSG_WELCOME,
   msgExpireDate,
@@ -34,6 +39,9 @@ const PANEL_API_TOKEN = process.env.PANEL_API_TOKEN || '';
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const SUB_PANEL_URL = process.env.SUB_PANEL_URL || '';
 const PAY_BASE_URL = process.env.PAY_BASE_URL || '';
+const ADMIN_IDS = new Set(
+  (process.env.ADMIN_TELEGRAM_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
+);
 
 @Injectable()
 export class TelegramBotService
@@ -58,6 +66,7 @@ export class TelegramBotService
     }
     this.bot = new Telegraf(BOT_TOKEN);
     this.registerHandlers();
+    this.registerCommands().catch((err) => this.logger.error('Failed to register commands', err));
     this.bot.launch().catch((err) => this.logger.error('Bot launch failed', err));
   }
 
@@ -67,6 +76,32 @@ export class TelegramBotService
 
   async sendMessage(chatId: string, text: string): Promise<void> {
     await this.bot?.telegram.sendMessage(chatId, text);
+  }
+
+  async notifyAdmin(message: string): Promise<void> {
+    await Promise.all(
+      [...ADMIN_IDS].map((id) =>
+        this.bot?.telegram.sendMessage(id, `⚠️ [webhook] ${message}`).catch(() => {}),
+      ),
+    );
+  }
+
+  private async registerCommands(): Promise<void> {
+    const publicCommands = [CMD_START, CMD_ME];
+    const adminCommands = [...publicCommands, CMD_REMIND_ME, CMD_PAY_DEBUG];
+
+    await this.bot.telegram.setMyCommands(publicCommands);
+
+    for (const id of ADMIN_IDS) {
+      await this.bot.telegram.setMyCommands(
+        adminCommands,
+        { scope: { type: 'chat', chat_id: Number(id) } },
+      );
+    }
+  }
+
+  private isAdmin(telegramId: number): boolean {
+    return ADMIN_IDS.has(telegramId.toString());
   }
 
   private payButton(payUrl: string) {
@@ -122,7 +157,7 @@ export class TelegramBotService
 
     this.bot.command('pay_debug', async (ctx) => {
       const tgUser = ctx.from;
-      if (!tgUser) return;
+      if (!tgUser || !this.isAdmin(tgUser.id)) return;
 
       const user = await this.userRepo.findOne({
         where: { telegramId: tgUser.id.toString() },
@@ -137,6 +172,12 @@ export class TelegramBotService
         MSG_DEBUG_PAY,
         this.payButton(payUrl),
       );
+    });
+
+    this.bot.command('remind_me', async (ctx) => {
+      if (!ctx.from || !this.isAdmin(ctx.from.id)) return;
+      const count = await this.notifyExpiringUsers();
+      await ctx.reply(MSG_REMIND_ME_DONE(count));
     });
 
     this.bot.action(ACTION_START_USING, async (ctx) => {
@@ -228,17 +269,18 @@ export class TelegramBotService
   }
 
   @Cron('0 10 * * *')
-  async notifyExpiringUsers(): Promise<void> {
-    if (!this.bot) return;
+  async notifyExpiringUsers(): Promise<number> {
+    if (!this.bot) return 0;
 
     let expiring: Array<{ shortUuid: string; rmnwId: string }>;
     try {
       expiring = await this.userService.getUsersExpiringSoon();
     } catch (err) {
       this.logger.error('Failed to fetch expiring users', err);
-      return;
+      return 0;
     }
 
+    let count = 0;
     for (const { shortUuid, rmnwId } of expiring) {
       const user = await this.userRepo.findOne({ where: { shortUuid } });
       if (!user?.telegramId) continue;
@@ -250,9 +292,11 @@ export class TelegramBotService
           MSG_EXPIRY_NOTIFICATION,
           { reply_markup: this.payButton(payUrl).reply_markup },
         );
+        count++;
       } catch (err) {
         this.logger.warn(`Failed to notify user ${user.telegramId}`, err);
       }
     }
+    return count;
   }
 }

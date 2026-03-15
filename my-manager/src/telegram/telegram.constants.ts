@@ -1,5 +1,10 @@
 export const ACTION_START_USING = 'start_using';
 
+export const CMD_START = { command: 'start', description: 'Начать' };
+export const CMD_ME = { command: 'me', description: 'Моя подписка' };
+export const CMD_REMIND_ME = { command: 'remind_me', description: 'Разослать уведомления истекающим' };
+export const CMD_PAY_DEBUG = { command: 'pay_debug', description: 'Кнопка оплаты (debug)' };
+
 export const BTN_START = 'Начать пользоваться';
 export const BTN_PAY = '💳 Оплатить подписку на 1 месяц -179 руб';
 
@@ -20,6 +25,9 @@ export const MSG_DEBUG_PAY =
 
 export const MSG_EXPIRY_NOTIFICATION =
   '⏳ Твоя подписка истекает завтра!\nОплати, чтобы не потерять доступ.';
+
+export const MSG_REMIND_ME_DONE = (count: number) =>
+  `Уведомления отправлены: ${count} пользователей.`;
 
 export const msgExpireDate = (formatted: string) =>
   `\nПодписка действует до: ${formatted}`;

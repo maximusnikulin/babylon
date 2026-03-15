@@ -23,8 +23,6 @@ import { UserService } from '../users/user.service';
 import { TelegramBotService } from '../telegram/telegram-bot.service';
 import { User } from '../users/user.entity';
 
-const ADMIN_TELEGRAM_ID = process.env.ADMIN_TELEGRAM_ID || '';
-
 @Controller('api')
 export class PaymentController {
   private readonly logger = new Logger(PaymentController.name);
@@ -37,11 +35,6 @@ export class PaymentController {
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
   ) {}
-
-  private async notifyAdmin(message: string): Promise<void> {
-    if (!ADMIN_TELEGRAM_ID) return;
-    await this.telegram.sendMessage(ADMIN_TELEGRAM_ID, `⚠️ [webhook] ${message}`).catch(() => {});
-  }
 
   private async notifyUser(rmnwId: string, message: string): Promise<void> {
     const user = await this.userRepo.findOne({ where: { rmnwId } }).catch(() => null);
@@ -83,7 +76,7 @@ export class PaymentController {
   async handleWebhook(@Body() body: any): Promise<void> {
     if (body?.event !== 'payment.succeeded') {
       const msg = `Unexpected event: ${body?.event}`;
-      await this.notifyAdmin(msg);
+      await this.telegram.notifyAdmin(msg);
       throw new UnprocessableEntityException(msg);
     }
 
@@ -92,7 +85,7 @@ export class PaymentController {
 
     if (!paymentId || !rmnwId) {
       const msg = 'Missing paymentId or rmnwId';
-      await this.notifyAdmin(msg);
+      await this.telegram.notifyAdmin(msg);
       throw new BadRequestException(msg);
     }
 
@@ -100,7 +93,7 @@ export class PaymentController {
     if (!ok) {
       const msg = `Payment ${paymentId} not verified`;
       await Promise.all([
-        this.notifyAdmin(msg),
+        this.telegram.notifyAdmin(msg),
         this.notifyUser(rmnwId, '❌ Не удалось подтвердить платёж. Обратитесь в поддержку.'),
       ]);
       throw new HttpException(msg, HttpStatus.PAYMENT_REQUIRED);
@@ -112,7 +105,7 @@ export class PaymentController {
       const msg = `Failed to extend subscription for ${rmnwId}: ${err instanceof Error ? err.message : err}`;
       this.logger.error(msg);
       await Promise.all([
-        this.notifyAdmin(msg),
+        this.telegram.notifyAdmin(msg),
         this.notifyUser(rmnwId, '❌ Платёж прошёл, но возникла ошибка при продлении подписки. Мы разберёмся и исправим.'),
       ]);
       throw new InternalServerErrorException('Failed to extend subscription');
