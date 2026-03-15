@@ -15,8 +15,8 @@ VPN-сервер на базе Remnawave (Xray с веб-панелью) в Dock
 git clone git@github.com:maximusnikulin/babylon.git
 cd babylon
 
-# 1. Сгенерировать .env с рандомными секретами
-./scripts/gen-env.sh
+# 1. Создать .env и заполнить секреты (см. раздел «Переменные окружения»)
+cp .env.sample .env
 
 # 2. Выпустить SSL-сертификат через acme.sh
 ./scripts/gen-cert.sh
@@ -24,6 +24,62 @@ cd babylon
 # 3. Запустить
 docker compose up -d
 ```
+
+## Переменные окружения (.env)
+
+После `cp .env.sample .env` нужно вручную заполнить следующие значения.
+
+### Секреты — генерируются случайно
+
+```bash
+# POSTGRES_PASSWORD (и обновить в DATABASE_URL)
+openssl rand -hex 24
+
+# JWT_AUTH_SECRET
+openssl rand -hex 64
+
+# JWT_API_TOKENS_SECRET
+openssl rand -hex 64
+
+# METRICS_PASS
+openssl rand -hex 64
+
+# WEBHOOK_SECRET_HEADER
+openssl rand -hex 64
+```
+
+Пример заполнения `.env`:
+
+```env
+POSTGRES_PASSWORD=<вывод openssl rand -hex 24>
+DATABASE_URL="postgresql://postgres:<тот же пароль>@remnawave-db:5432/postgres"
+
+JWT_AUTH_SECRET=<вывод openssl rand -hex 64>
+JWT_API_TOKENS_SECRET=<вывод openssl rand -hex 64>
+
+METRICS_PASS=<вывод openssl rand -hex 64>
+WEBHOOK_SECRET_HEADER=<вывод openssl rand -hex 64>
+```
+
+### Домен
+
+```env
+FRONT_END_DOMAIN=panel.example.com
+SUB_PUBLIC_DOMAIN=sub.example.com/api/sub
+```
+
+### Опционально
+
+| Переменная                          | Описание                                | По умолчанию |
+| ----------------------------------- | --------------------------------------- | ------------ |
+| `IS_TELEGRAM_NOTIFICATIONS_ENABLED` | Включить уведомления в Telegram         | `false`      |
+| `TELEGRAM_BOT_TOKEN`                | Токен бота для уведомлений панели       | —            |
+| `TELEGRAM_NOTIFY_USERS_CHAT_ID`     | Chat ID для уведомлений о пользователях | —            |
+| `TELEGRAM_NOTIFY_NODES_CHAT_ID`     | Chat ID для уведомлений о нодах         | —            |
+| `TELEGRAM_NOTIFY_CRM_CHAT_ID`       | Chat ID для CRM-уведомлений             | —            |
+| `WEBHOOK_ENABLED`                   | Включить исходящие webhook              | `false`      |
+| `WEBHOOK_URL`                       | URL для webhook-событий                 | —            |
+| `IS_DOCS_ENABLED`                   | Включить Swagger/Scalar документацию    | `false`      |
 
 ## Настройка после запуска
 
@@ -55,25 +111,25 @@ docker compose up -d
 
 ### Переменные окружения
 
-| Переменная | Описание |
-|---|---|
-| `SESSION_SECRET` | HMAC-секрет для сессий |
-| `ADMIN_API_KEY` | API-ключ для REST эндпоинтов |
-| `PANEL_URL` | URL Remnawave backend |
-| `PANEL_API_TOKEN` | Bearer токен Remnawave API |
-| `SUB_PANEL_URL` | Базовый URL страницы подписки |
-| `TELEGRAM_BOT_TOKEN` | Токен Telegram бота |
-| `YOOKASSA_SHOP_ID` | ID магазина YooKassa |
-| `YOOKASSA_SECRET_KEY` | Секретный ключ YooKassa |
-| `SUBSCRIPTION_PRICE` | Цена подписки в рублях (по умолчанию `199.00`) |
-| `BOT_RETURN_URL` | URL возврата после оплаты (например `https://t.me/<botname>`) |
-| `PAY_BASE_URL` | Базовый URL сервиса (например `https://example.com`) |
-| `POSTGRES_USER/PASSWORD/DB` | Параметры БД |
+| Переменная                  | Описание                                                      |
+| --------------------------- | ------------------------------------------------------------- |
+| `SESSION_SECRET`            | HMAC-секрет для сессий                                        |
+| `ADMIN_API_KEY`             | API-ключ для REST эндпоинтов                                  |
+| `PANEL_URL`                 | URL Remnawave backend                                         |
+| `PANEL_API_TOKEN`           | Bearer токен Remnawave API                                    |
+| `SUB_PANEL_URL`             | Базовый URL страницы подписки                                 |
+| `TELEGRAM_BOT_TOKEN`        | Токен Telegram бота                                           |
+| `YOOKASSA_SHOP_ID`          | ID магазина YooKassa                                          |
+| `YOOKASSA_SECRET_KEY`       | Секретный ключ YooKassa                                       |
+| `SUBSCRIPTION_PRICE`        | Цена подписки в рублях (по умолчанию `199.00`)                |
+| `BOT_RETURN_URL`            | URL возврата после оплаты (например `https://t.me/<botname>`) |
+| `PAY_BASE_URL`              | Базовый URL сервиса (например `https://example.com`)          |
+| `POSTGRES_USER/PASSWORD/DB` | Параметры БД                                                  |
 
 ### Переменные окружения (дополнительно)
 
-| Переменная | Описание |
-|---|---|
+| Переменная          | Описание                                                                        |
+| ------------------- | ------------------------------------------------------------------------------- |
 | `ADMIN_TELEGRAM_ID` | Telegram ID администратора для уведомлений об ошибках (узнать у `@userinfobot`) |
 
 ### Настройка YooKassa
@@ -116,6 +172,7 @@ docker compose up -d
 ## Управление
 
 Всё управление через веб-панель (`https://<домен>:443`):
+
 - Добавление/удаление пользователей и подписок
 - Настройка протоколов и routing
 - Мониторинг трафика и нод
@@ -134,7 +191,6 @@ babylon/
 │   │   └── gzip.conf            # настройки сжатия
 │   └── cert/                    # SSL-сертификаты (в .gitignore)
 ├── scripts/
-│   ├── gen-env.sh               # генерация .env с рандомными секретами
 │   ├── gen-cert.sh              # выпуск Let's Encrypt сертификата через acme.sh
 │   ├── gen-node.sh              # создание ~/remnawave-node/docker-compose.yml для ноды
 │   ├── update-geo.sh            # скачать geoip.dat/geosite.dat в geo-data/
