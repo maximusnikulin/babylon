@@ -10,10 +10,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Telegraf, Markup } from 'telegraf';
 import { Cron } from '@nestjs/schedule';
-import { request as undiciRequest } from 'undici';
 import { User } from '../users/user.entity';
 import { UserService } from '../users/user.service';
-import { PasswordsService } from '../passwords/passwords.service';
 import { YookassaService } from '../payment/yookassa.service';
 import {
   ACTION_START_USING,
@@ -35,8 +33,6 @@ import {
   msgSubscriptionPage,
 } from './telegram.constants';
 
-const PANEL_URL = process.env.PANEL_URL || '';
-const PANEL_API_TOKEN = process.env.PANEL_API_TOKEN || '';
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const SUB_PANEL_URL = process.env.SUB_PANEL_URL || '';
 const PAY_BASE_URL = process.env.PAY_BASE_URL || '';
@@ -55,7 +51,6 @@ export class TelegramBotService
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
     private readonly userService: UserService,
-    private readonly passwordsService: PasswordsService,
     @Inject(forwardRef(() => YookassaService))
     private readonly yookassa: YookassaService,
   ) {}
@@ -239,61 +234,22 @@ export class TelegramBotService
         return;
       }
 
-      // Create user in Remnawave
-      const expireAt = new Date(
-        Date.now() + 7 * 24 * 60 * 60 * 1000,
-      ).toISOString();
-      let userUuid: string;
-      let userShortUuid: string;
+      let rmnwId: string;
+      let shortUuid: string;
+      let password: string | null;
       try {
-        const resp = await undiciRequest(`${PANEL_URL}/api/users`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${PANEL_API_TOKEN}`,
-          },
-          body: JSON.stringify({
-            status: 'ACTIVE',
-            telegramId: tgUser.id,
-            username: tgUser.username ?? `user_${tgUser.id}`,
-            expireAt,
-            activeInternalSquads: [{ uuid: '1c86e4ed-1bad-4d3e-9c60-1e603bff5ed5' }],
-          }),
-        });
-        if (resp.statusCode !== 201) {
-          throw new Error(`Remnawave returned ${resp.statusCode}`);
-        }
-        const json = (await resp.body.json()) as any;
-        userUuid = json.response.uuid;
-        userShortUuid = json.response.shortUuid;
+        ({ rmnwId, shortUuid, password } = await this.userService.createUserWithSubscription(
+          tgUser.id,
+          tgUser.username,
+        ));
       } catch (err) {
-        this.logger.error('Failed to create Remnawave user', err);
+        this.logger.error('Failed to create user', err);
         await ctx.reply(MSG_SUBSCRIPTION_ERROR);
         return;
       }
 
-      // Save user locally
-      try {
-        const user = this.userRepo.create({
-          rmnwId: userUuid,
-          shortUuid: userShortUuid,
-          telegramId: tgUser.id.toString(),
-        });
-        await this.userRepo.save(user);
-      } catch (err) {
-        this.logger.error('Failed to save user locally', err);
-        await ctx.reply(MSG_SUBSCRIPTION_ERROR);
-        return;
-      }
-
-      // Generate and save password via PasswordsService
-      const password = await this.passwordsService.setPassword(userUuid);
-      if (!password) {
-        this.logger.error('setPassword returned null for new user', userUuid);
-      }
-
-      const subUrl = `${SUB_PANEL_URL}/${userShortUuid}`;
-      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${userUuid}`;
+      const subUrl = `${SUB_PANEL_URL}/${shortUuid}`;
+      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${rmnwId}`;
       await ctx.reply(msgNewUser(subUrl, password), this.payButton(payUrl));
     });
   }

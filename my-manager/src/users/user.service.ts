@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, forwardRef, Inject } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { request as undiciRequest } from 'undici';
 import { User } from './user.entity';
+import { PasswordsService } from '../passwords/passwords.service';
 
 const PANEL_URL = process.env.PANEL_URL || '';
 const PANEL_API_TOKEN = process.env.PANEL_API_TOKEN || '';
@@ -16,6 +17,8 @@ export class UserService {
   constructor(
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    @Inject(forwardRef(() => PasswordsService))
+    private readonly passwordsService: PasswordsService,
   ) {}
 
   isExpiringSoon(expireAt: Date): boolean {
@@ -57,6 +60,50 @@ export class UserService {
         return expireAt.getTime() > Date.now() && this.isExpiringSoon(expireAt);
       })
       .map((u: any) => ({ shortUuid: u.shortUuid as string, rmnwId: u.uuid as string }));
+  }
+
+  private async createRemnawaveUser(
+    telegramId: number,
+    username: string,
+  ): Promise<{ uuid: string; shortUuid: string }> {
+    const expireAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const resp = await undiciRequest(`${PANEL_URL}/api/users`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${PANEL_API_TOKEN}`,
+      },
+      body: JSON.stringify({
+        status: 'ACTIVE',
+        telegramId,
+        username,
+        expireAt,
+        activeInternalSquads: ['1c86e4ed-1bad-4d3e-9c60-1e603bff5ed5'],
+      }),
+    });
+    if (resp.statusCode !== 201) {
+      const body = await resp.body.text();
+      throw new Error(`Remnawave POST /api/users returned ${resp.statusCode}: ${body}`);
+    }
+    const json = (await resp.body.json()) as any;
+    return { uuid: json.response.uuid, shortUuid: json.response.shortUuid };
+  }
+
+  async createUserWithSubscription(
+    telegramId: number,
+    username?: string,
+  ): Promise<{ rmnwId: string; shortUuid: string; password: string | null }> {
+    const { uuid: rmnwId, shortUuid } = await this.createRemnawaveUser(
+      telegramId,
+      username ?? `user_${telegramId}`,
+    );
+
+    const user = this.userRepo.create({ rmnwId, shortUuid, telegramId: telegramId.toString() });
+    await this.userRepo.save(user);
+    this.logger.log(`Created local user rmnwId=${rmnwId} shortUuid=${shortUuid}`);
+
+    const password = await this.passwordsService.setPassword(rmnwId);
+    return { rmnwId, shortUuid, password };
   }
 
   async deleteUser(shortUuid: string): Promise<void> {
