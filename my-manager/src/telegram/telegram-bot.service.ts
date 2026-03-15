@@ -141,7 +141,7 @@ export class TelegramBotService
             timeZone: 'Europe/Moscow',
           });
           expireText = msgExpireDate(formatted);
-          showPayButton = this.userService.isExpiringSoon(expireAt);
+          showPayButton = this.userService.isExpiringSoonToPay(expireAt);
         }
       } catch {
         // не критично — покажем без даты
@@ -221,7 +221,7 @@ export class TelegramBotService
         try {
           const expireAt = await this.userService.getUserExpireAt(existing.rmnwId);
           if (expireAt) {
-            showPayButton = this.userService.isExpiringSoon(expireAt);
+            showPayButton = this.userService.isExpiringSoonToPay(expireAt);
           }
         } catch {
           // не критично
@@ -260,7 +260,7 @@ export class TelegramBotService
 
     let expiring: Array<{ shortUuid: string; rmnwId: string }>;
     try {
-      expiring = await this.userService.getUsersExpiringSoon();
+      expiring = await this.userService.getUsersExpiringSoonToNotify();
     } catch (err) {
       this.logger.error('Failed to fetch expiring users', err);
       return 0;

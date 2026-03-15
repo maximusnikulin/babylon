@@ -8,7 +8,9 @@ import { PasswordsService } from '../passwords/passwords.service';
 const PANEL_URL = process.env.PANEL_URL || '';
 const PANEL_API_TOKEN = process.env.PANEL_API_TOKEN || '';
 
-export const EXPIRY_NOTIFY_THRESHOLD_MS = 24 * 60 * 60 * 1000; // 1 day
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const EXPIRY_BUTTON_THRESHOLD_MS = 7 * DAY_MS; // show pay button within 7 days
+export const EXPIRY_NOTIFY_THRESHOLD_MS = 3 * DAY_MS; // send notifications within 3 days
 
 @Injectable()
 export class UserService {
@@ -21,8 +23,9 @@ export class UserService {
     private readonly passwordsService: PasswordsService,
   ) {}
 
-  isExpiringSoon(expireAt: Date): boolean {
-    return expireAt.getTime() - Date.now() <= EXPIRY_NOTIFY_THRESHOLD_MS;
+  isExpiringSoonToPay(expireAt: Date): boolean {
+    const remaining = expireAt.getTime() - Date.now();
+    return remaining > 0 && remaining <= EXPIRY_BUTTON_THRESHOLD_MS;
   }
 
   async getUserExpireAt(rmnwId: string): Promise<Date | null> {
@@ -39,7 +42,7 @@ export class UserService {
     return expireAt ? new Date(expireAt) : null;
   }
 
-  async getUsersExpiringSoon(): Promise<Array<{ shortUuid: string; rmnwId: string }>> {
+  async getUsersExpiringSoonToNotify(): Promise<Array<{ shortUuid: string; rmnwId: string }>> {
     const resp = await undiciRequest(`${PANEL_URL}/api/users`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${PANEL_API_TOKEN}` },
@@ -57,7 +60,8 @@ export class UserService {
       .filter((u: any) => {
         if (!u.expireAt) return false;
         const expireAt = new Date(u.expireAt);
-        return expireAt.getTime() > Date.now() && this.isExpiringSoon(expireAt);
+        const now = Date.now();
+        return expireAt.getTime() > now && expireAt.getTime() - now <= EXPIRY_NOTIFY_THRESHOLD_MS;
       })
       .map((u: any) => ({ shortUuid: u.shortUuid as string, rmnwId: u.uuid as string }));
   }

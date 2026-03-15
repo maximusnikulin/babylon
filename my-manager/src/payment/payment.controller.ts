@@ -56,7 +56,7 @@ export class PaymentController {
 
     if (!debug) {
       const expireAt = await this.userService.getUserExpireAt(rmnwId);
-      if (expireAt && !this.userService.isExpiringSoon(expireAt)) {
+      if (expireAt && !this.userService.isExpiringSoonToPay(expireAt)) {
         res.status(403).send('Subscription is not expiring yet');
         return;
       }
