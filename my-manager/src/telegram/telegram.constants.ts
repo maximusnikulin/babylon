@@ -1,19 +1,23 @@
-export const ACTION_START_USING = 'start_using';
-
 export const CMD_START = { command: 'start', description: 'Начать' };
 export const CMD_ME = { command: 'me', description: 'Моя подписка' };
+export const CMD_SUPPORT = { command: 'support', description: 'Поддержка' };
 export const CMD_REMIND_ME = { command: 'remind_me', description: 'Разослать уведомления истекающим' };
 export const CMD_PAY_DEBUG = { command: 'pay_debug', description: 'Кнопка оплаты (debug)' };
 export const CMD_REMOVE = { command: 'remove', description: 'Удалить пользователя по telegramId' };
 
-export const BTN_START = 'Начать пользоваться';
+export const BTN_MY_SUBSCRIPTION = 'Моя подписка';
+export const BTN_SUPPORT = 'Поддержка';
 export const BTN_PAY = '💳 Оплатить подписку на 1 месяц -179 руб';
 
 export const MSG_WELCOME =
   'Пока ты читаешь это сообщение, JuluVPN уже мог бы тебя подключить 😄 ' +
   'Никаких инструкций на 40 страниц, никакого "позвони в поддержку" — ' +
   'просто нажал кнопку и летишь на полной скорости 🚀 ' +
-  'И да, стоит это меньше, чем ты тратишь на кофе по дороге на работу ☕';
+  'И да, стоит это меньше, чем ты тратишь на кофе по дороге на работу ☕\n\n' +
+  'Если готов — жми «Моя подписка» 👇';
+
+export const MSG_SUPPORT =
+  'По всем вопросам пишите сюда — скоро добавим контакты поддержки.';
 
 export const MSG_NOT_REGISTERED =
   'Ты ещё не зарегистрирован. Нажми /start, чтобы начать.';

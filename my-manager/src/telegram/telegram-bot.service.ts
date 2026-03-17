@@ -14,17 +14,19 @@ import { User } from '../users/user.entity';
 import { UserService } from '../users/user.service';
 import { YookassaService } from '../payment/yookassa.service';
 import {
-  ACTION_START_USING,
   CMD_START,
   CMD_ME,
+  CMD_SUPPORT,
   CMD_REMIND_ME,
   CMD_PAY_DEBUG,
   CMD_REMOVE,
   BTN_PAY,
-  BTN_START,
+  BTN_MY_SUBSCRIPTION,
+  BTN_SUPPORT,
   MSG_DEBUG_PAY,
   MSG_EXPIRY_NOTIFICATION,
   MSG_NOT_REGISTERED,
+  MSG_SUPPORT,
   MSG_REMIND_ME_DONE,
   MSG_SUBSCRIPTION_ERROR,
   MSG_WELCOME,
@@ -83,7 +85,7 @@ export class TelegramBotService
   }
 
   private async registerCommands(): Promise<void> {
-    const publicCommands = [CMD_START, CMD_ME];
+    const publicCommands = [CMD_START, CMD_ME, CMD_SUPPORT];
     const adminCommands = [...publicCommands, CMD_REMIND_ME, CMD_PAY_DEBUG, CMD_REMOVE];
 
     await this.bot.telegram.setMyCommands(publicCommands);
@@ -104,54 +106,81 @@ export class TelegramBotService
     return Markup.inlineKeyboard([Markup.button.url(BTN_PAY, payUrl)]);
   }
 
-  private registerHandlers() {
-    this.bot.start((ctx) => {
-      this.logger.log(`/start from ${ctx.from?.id} (@${ctx.from?.username})`);
-      return ctx.reply(
-        MSG_WELCOME,
-        Markup.inlineKeyboard([Markup.button.callback(BTN_START, ACTION_START_USING)]),
-      );
+  private mainKeyboard() {
+    return Markup.keyboard([[BTN_MY_SUBSCRIPTION, BTN_SUPPORT]]).resize();
+  }
+
+  private async handleMySubscription(ctx: any): Promise<void> {
+    const tgUser = ctx.from;
+    if (!tgUser) return;
+
+    let user = await this.userRepo.findOne({
+      where: { telegramId: tgUser.id.toString() },
     });
 
-    this.bot.command('me', async (ctx) => {
-      const tgUser = ctx.from;
-      this.logger.log(`/me from ${tgUser?.id} (@${tgUser?.username})`);
-      if (!tgUser) return;
-
-      const user = await this.userRepo.findOne({
-        where: { telegramId: tgUser.id.toString() },
-      });
-      if (!user) {
-        await ctx.reply(MSG_NOT_REGISTERED);
+    if (!user) {
+      let rmnwId: string;
+      let shortUuid: string;
+      let password: string | null;
+      try {
+        ({ rmnwId, shortUuid, password } = await this.userService.createUserWithSubscription(
+          tgUser.id,
+          tgUser.username,
+        ));
+      } catch (err) {
+        this.logger.error('Failed to create user', err);
+        await ctx.reply(MSG_SUBSCRIPTION_ERROR, this.mainKeyboard());
         return;
       }
 
-      const subUrl = `${SUB_PANEL_URL}/${user.shortUuid ?? user.rmnwId}`;
-      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${user.rmnwId}`;
+      const subUrl = `${SUB_PANEL_URL}/${shortUuid}`;
+      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${rmnwId}`;
+      await ctx.reply(msgNewUser(subUrl, password), this.payButton(payUrl));
+      return;
+    }
 
-      let expireText = '';
-      let showPayButton = false;
-      try {
-        const expireAt = await this.userService.getUserExpireAt(user.rmnwId);
-        if (expireAt) {
-          const formatted = expireAt.toLocaleDateString('ru-RU', {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-            timeZone: 'Europe/Moscow',
-          });
-          expireText = msgExpireDate(formatted);
-          showPayButton = this.userService.isExpiringSoonToPay(expireAt);
-        }
-      } catch {
-        // не критично — покажем без даты
+    const subUrl = `${SUB_PANEL_URL}/${user.shortUuid ?? user.rmnwId}`;
+    const payUrl = `${PAY_BASE_URL}/api/pay?userId=${user.rmnwId}`;
+
+    let expireText = '';
+    let showPayButton = false;
+    try {
+      const expireAt = await this.userService.getUserExpireAt(user.rmnwId);
+      if (expireAt) {
+        const formatted = expireAt.toLocaleDateString('ru-RU', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'Europe/Moscow',
+        });
+        expireText = msgExpireDate(formatted);
+        showPayButton = this.userService.isExpiringSoonToPay(expireAt);
       }
+    } catch {
+      // не критично — покажем без даты
+    }
 
-      await ctx.reply(
-        msgSubscriptionPage(subUrl, expireText),
-        showPayButton ? this.payButton(payUrl) : {},
-      );
+    await ctx.reply(
+      msgSubscriptionPage(subUrl, expireText),
+      showPayButton ? this.payButton(payUrl) : {},
+    );
+  }
+
+  private registerHandlers() {
+    this.bot.start((ctx) => {
+      this.logger.log(`/start from ${ctx.from?.id} (@${ctx.from?.username})`);
+      return ctx.reply(MSG_WELCOME, this.mainKeyboard());
     });
+
+    this.bot.command('me', (ctx) => {
+      this.logger.log(`/me from ${ctx.from?.id} (@${ctx.from?.username})`);
+      return this.handleMySubscription(ctx);
+    });
+
+    this.bot.hears(BTN_MY_SUBSCRIPTION, (ctx) => this.handleMySubscription(ctx));
+
+    this.bot.command('support', (ctx) => ctx.reply(MSG_SUPPORT, this.mainKeyboard()));
+    this.bot.hears(BTN_SUPPORT, (ctx) => ctx.reply(MSG_SUPPORT, this.mainKeyboard()));
 
     this.bot.command('pay_debug', async (ctx) => {
       const tgUser = ctx.from;
@@ -204,54 +233,6 @@ export class TelegramBotService
       await ctx.reply(`Пользователь ${telegramId} удалён.`);
     });
 
-    this.bot.action(ACTION_START_USING, async (ctx) => {
-      const tgUser = ctx.from;
-      if (!tgUser) return;
-      await ctx.answerCbQuery();
-
-      // Check if user already exists
-      const existing = await this.userRepo.findOne({
-        where: { telegramId: tgUser.id.toString() },
-      });
-      if (existing) {
-        const subUrl = `${SUB_PANEL_URL}/${existing.shortUuid ?? existing.rmnwId}`;
-        const payUrl = `${PAY_BASE_URL}/api/pay?userId=${existing.rmnwId}`;
-
-        let showPayButton = false;
-        try {
-          const expireAt = await this.userService.getUserExpireAt(existing.rmnwId);
-          if (expireAt) {
-            showPayButton = this.userService.isExpiringSoonToPay(expireAt);
-          }
-        } catch {
-          // не критично
-        }
-
-        await ctx.reply(
-          msgSubscriptionPage(subUrl),
-          showPayButton ? this.payButton(payUrl) : {},
-        );
-        return;
-      }
-
-      let rmnwId: string;
-      let shortUuid: string;
-      let password: string | null;
-      try {
-        ({ rmnwId, shortUuid, password } = await this.userService.createUserWithSubscription(
-          tgUser.id,
-          tgUser.username,
-        ));
-      } catch (err) {
-        this.logger.error('Failed to create user', err);
-        await ctx.reply(MSG_SUBSCRIPTION_ERROR);
-        return;
-      }
-
-      const subUrl = `${SUB_PANEL_URL}/${shortUuid}`;
-      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${rmnwId}`;
-      await ctx.reply(msgNewUser(subUrl, password), this.payButton(payUrl));
-    });
   }
 
   @Cron('0 10 * * *')
