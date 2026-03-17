@@ -9,6 +9,7 @@ const PANEL_URL = process.env.PANEL_URL || '';
 const PANEL_API_TOKEN = process.env.PANEL_API_TOKEN || '';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const TRAFFIC_LIMIT_BYTES = 300 * 1024 * 1024 * 1024; // 300 GB
 export const EXPIRY_BUTTON_THRESHOLD_MS = 7 * DAY_MS; // show pay button within 7 days
 export const EXPIRY_NOTIFY_THRESHOLD_MS = 3 * DAY_MS; // send notifications within 3 days
 
@@ -82,6 +83,8 @@ export class UserService {
         telegramId,
         username,
         expireAt,
+        trafficLimitBytes: TRAFFIC_LIMIT_BYTES,
+        lastTrafficResetAt: new Date().toISOString(),
         activeInternalSquads: ['1c86e4ed-1bad-4d3e-9c60-1e603bff5ed5'],
       }),
     });
@@ -154,7 +157,12 @@ export class UserService {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${PANEL_API_TOKEN}`,
       },
-      body: JSON.stringify({ uuid: rmnwId, expireAt: newExpireAt.toISOString() }),
+      body: JSON.stringify({
+        uuid: rmnwId,
+        expireAt: newExpireAt.toISOString(),
+        trafficLimitBytes: TRAFFIC_LIMIT_BYTES,
+        lastTrafficResetAt: new Date().toISOString(),
+      }),
     });
 
     if (patchResp.statusCode !== 200) {
