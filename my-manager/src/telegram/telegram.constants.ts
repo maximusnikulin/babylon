@@ -7,7 +7,7 @@ export const CMD_REMOVE = { command: 'remove', description: 'Удалить по
 
 export const BTN_MY_SUBSCRIPTION = 'Моя подписка';
 export const BTN_SUPPORT = 'Поддержка';
-export const BTN_PAY = '💳 Оплатить подписку на 1 месяц -179 руб';
+export const BTN_PAY = `💳 Оплатить 1 месяц — ${process.env.SUBSCRIPTION_PRICE ?? '179'} руб`;
 
 export const MSG_WELCOME =
   'Пока ты читаешь это сообщение, JuluVPN уже мог бы тебя подключить 😄 ' +
