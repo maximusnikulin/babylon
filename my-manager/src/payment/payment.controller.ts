@@ -74,6 +74,10 @@ export class PaymentController {
   @Post('webhook/yookassa')
   @HttpCode(200)
   async handleWebhook(@Body() body: any): Promise<void> {
+    if (body?.event !== 'payment.canceled') {
+      return;
+    }
+
     if (body?.event !== 'payment.succeeded') {
       const msg = `Unexpected event: ${body?.event}`;
       await this.telegram.notifyAdmin(msg);
