@@ -85,7 +85,7 @@ export class TelegramBotService
   }
 
   private async registerCommands(): Promise<void> {
-    const publicCommands = [CMD_START, CMD_ME, CMD_SUPPORT];
+    const publicCommands = [CMD_START, CMD_ME];
     const adminCommands = [...publicCommands, CMD_REMIND_ME, CMD_PAY_DEBUG, CMD_REMOVE];
 
     await this.bot.telegram.setMyCommands(publicCommands);
@@ -107,7 +107,7 @@ export class TelegramBotService
   }
 
   private mainKeyboard() {
-    return Markup.keyboard([[BTN_MY_SUBSCRIPTION, BTN_SUPPORT]]).resize();
+    return Markup.keyboard([[BTN_MY_SUBSCRIPTION]]).resize();
   }
 
   private async handleMySubscription(ctx: any): Promise<void> {
