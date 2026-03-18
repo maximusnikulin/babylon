@@ -65,7 +65,7 @@ export class TelegramBotService
     this.bot = new Telegraf(BOT_TOKEN);
     this.registerHandlers();
     this.registerCommands().catch((err) => this.logger.error('Failed to register commands', err));
-    this.bot.launch().catch((err) => this.logger.error('Bot launch failed', err));
+    this.bot.launch({ dropPendingUpdates: true }).catch((err) => this.logger.error('Bot launch failed', err));
   }
 
   async onApplicationShutdown() {
