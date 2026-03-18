@@ -74,7 +74,7 @@ export class PaymentController {
   @Post('webhook/yookassa')
   @HttpCode(200)
   async handleWebhook(@Body() body: any): Promise<void> {
-    if (body?.event !== 'payment.canceled') {
+    if (body?.event === 'payment.canceled') {
       return;
     }
 
