@@ -35,7 +35,8 @@ export class UserService {
       headers: { Authorization: `Bearer ${PANEL_API_TOKEN}` },
     });
     if (resp.statusCode !== 200) {
-      await resp.body.text();
+      const body = await resp.body.text();
+      this.logger.warn(`getUserExpireAt: ${resp.statusCode} for uuid=${uuid}: ${body}`);
       return null;
     }
     const json = (await resp.body.json()) as any;
@@ -108,6 +109,7 @@ export class UserService {
     this.logger.log(`Created Remnawave user uuid=${uuid} shortUuid=${shortUuid}`);
 
     const password = await this.passwordsService.setPassword(uuid);
+    this.logger.log(`Password set for uuid=${uuid}, hasPassword=${password !== null}`);
     return { uuid, shortUuid, password };
   }
 

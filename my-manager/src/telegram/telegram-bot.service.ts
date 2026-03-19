@@ -69,10 +69,12 @@ export class TelegramBotService
     this.registerHandlers();
     this.registerCommands().catch((err) => this.logger.error('Failed to register commands', err));
     this.bot.launch({ dropPendingUpdates: true }).catch((err) => this.logger.error('Bot launch failed', err));
+    this.logger.log('Bot launched');
   }
 
   async onApplicationShutdown() {
     this.bot?.stop('SIGTERM');
+    this.logger.log('Bot stopped');
   }
 
   async sendMessage(chatId: string, text: string): Promise<void> {
@@ -99,6 +101,7 @@ export class TelegramBotService
         { scope: { type: 'chat', chat_id: Number(id) } },
       );
     }
+    this.logger.log('Commands registered');
   }
 
   private isAdmin(telegramId: number): boolean {
@@ -116,6 +119,7 @@ export class TelegramBotService
   private async handleMySubscription(ctx: any): Promise<void> {
     const tgUser = ctx.from;
     if (!tgUser) return;
+    this.logger.log(`subscription request from ${tgUser.id} (@${tgUser.username})`);
     this.supportMode.delete(tgUser.id.toString());
 
     let user = await this.userRepo.findOne({
@@ -123,6 +127,7 @@ export class TelegramBotService
     });
 
     if (!user) {
+      this.logger.log(`new user ${tgUser.id} (@${tgUser.username}) — creating subscription`);
       let uuid: string;
       let shortUuid: string;
       try {
@@ -131,16 +136,19 @@ export class TelegramBotService
           tgUser.username,
         ));
       } catch (err) {
-        this.logger.error('Failed to create user', err);
+        this.logger.error(`Failed to create user for tgId=${tgUser.id}`, err);
         await ctx.reply(MSG_SUBSCRIPTION_ERROR, this.mainKeyboard());
         return;
       }
 
+      this.logger.log(`user created: tgId=${tgUser.id} uuid=${uuid} shortUuid=${shortUuid}`);
       const subUrl = `${SUB_PANEL_URL}/${shortUuid}`;
       const payUrl = `${PAY_BASE_URL}/api/pay?userId=${uuid}`;
       await ctx.reply(msgNewUser(subUrl, shortUuid), { parse_mode: 'Markdown', ...this.payButton(payUrl) });
       return;
     }
+
+    this.logger.log(`existing user ${tgUser.id} (@${tgUser.username}) uuid=${user.uuid} shortUuid=${user.shortUuid}`);
 
     const subUrl = `${SUB_PANEL_URL}/${user.shortUuid ?? user.uuid}`;
     const payUrl = `${PAY_BASE_URL}/api/pay?userId=${user.uuid}`;
@@ -156,11 +164,12 @@ export class TelegramBotService
           year: 'numeric',
           timeZone: 'Europe/Moscow',
         });
+        this.logger.log(`expireAt for ${user.uuid}: ${expireAt.toISOString()} showPayButton=${this.userService.isExpiringSoonToPay(expireAt)}`);
         expireText = msgExpireDate(formatted);
         showPayButton = this.userService.isExpiringSoonToPay(expireAt);
       }
-    } catch {
-      // не критично — покажем без даты
+    } catch (err) {
+      this.logger.warn(`Failed to get expireAt for uuid=${user.uuid}`, err);
     }
 
     await ctx.reply(
@@ -180,11 +189,15 @@ export class TelegramBotService
       return this.handleMySubscription(ctx);
     });
 
-    this.bot.hears(BTN_MY_SUBSCRIPTION, (ctx) => this.handleMySubscription(ctx));
+    this.bot.hears(BTN_MY_SUBSCRIPTION, (ctx) => {
+      this.logger.log(`btn:my_subscription from ${ctx.from?.id} (@${ctx.from?.username})`);
+      return this.handleMySubscription(ctx);
+    });
 
     this.bot.command('support', async (ctx) => {
       const tgUser = ctx.from;
       if (!tgUser) return;
+      this.logger.log(`/support from ${tgUser.id} (@${tgUser.username})`);
       this.supportMode.add(tgUser.id.toString());
       await ctx.reply(MSG_SUPPORT);
     });
@@ -192,6 +205,7 @@ export class TelegramBotService
     this.bot.hears(BTN_SUPPORT, async (ctx) => {
       const tgUser = ctx.from;
       if (!tgUser) return;
+      this.logger.log(`btn:support from ${tgUser.id} (@${tgUser.username})`);
       this.supportMode.add(tgUser.id.toString());
       await ctx.reply(MSG_SUPPORT);
     });
@@ -205,11 +219,13 @@ export class TelegramBotService
         where: { telegramId: tgUser.id.toString() },
       });
       if (!user) {
+        this.logger.warn(`/pay_debug: user not found for tgId=${tgUser.id}`);
         await ctx.reply(MSG_NOT_REGISTERED);
         return;
       }
 
       const payUrl = `${PAY_BASE_URL}/api/pay?userId=${user.uuid}&debug=1`;
+      this.logger.log(`/pay_debug: sending pay button to ${tgUser.id}, uuid=${user.uuid}`);
       await ctx.reply(
         MSG_DEBUG_PAY,
         this.payButton(payUrl),
@@ -261,6 +277,7 @@ export class TelegramBotService
 
         const user = await this.userRepo.findOne({ where: { supportTopicId: threadId } });
         if (user?.telegramId) {
+          this.logger.log(`support reply: topicId=${threadId} → tgId=${user.telegramId}`);
           await this.bot.telegram.copyMessage(user.telegramId, Number(SUPPORT_GROUP_ID), msg.message_id).catch((err) => {
             this.logger.warn(`Failed to forward support reply to ${user.telegramId}`, err);
           });
@@ -268,10 +285,12 @@ export class TelegramBotService
         }
         for (const [tgId, topicId] of this.nonDbTopics) {
           if (topicId === threadId) {
+            this.logger.log(`support reply (non-db): topicId=${threadId} → tgId=${tgId}`);
             await this.bot.telegram.copyMessage(tgId, Number(SUPPORT_GROUP_ID), msg.message_id).catch(() => {});
             return;
           }
         }
+        this.logger.warn(`support reply: topicId=${threadId} not found in DB or nonDbTopics`);
         return;
       }
 
@@ -283,14 +302,18 @@ export class TelegramBotService
       if (msg.text.startsWith('/')) return;
       if (msg.text === BTN_MY_SUBSCRIPTION || msg.text === BTN_SUPPORT) return;
 
+      this.logger.log(`support message from ${tgUser.id} (@${tgUser.username})`);
+
       const user = await this.userRepo.findOne({ where: { telegramId: tgUser.id.toString() } });
       let topicId: number | undefined = user?.supportTopicId ?? this.nonDbTopics.get(tgUser.id.toString());
 
       if (!topicId) {
         try {
           const topicName = tgUser.username ? `@${tgUser.username}` : `ID ${tgUser.id}`;
+          this.logger.log(`creating support topic for ${tgUser.id} (@${tgUser.username})`);
           const topic = await this.bot.telegram.createForumTopic(Number(SUPPORT_GROUP_ID), topicName);
           topicId = topic.message_thread_id;
+          this.logger.log(`support topic created: topicId=${topicId} for tgId=${tgUser.id}`);
           if (user) {
             user.supportTopicId = topicId;
             await this.userRepo.save(user);
@@ -298,7 +321,7 @@ export class TelegramBotService
             this.nonDbTopics.set(tgUser.id.toString(), topicId);
           }
         } catch (err) {
-          this.logger.error('Failed to create support topic', err);
+          this.logger.error(`Failed to create support topic for tgId=${tgUser.id}`, err);
           await ctx.reply('Не удалось создать обращение. Попробуй позже.');
           return;
         }
@@ -310,6 +333,7 @@ export class TelegramBotService
         `${senderInfo}:\n${msg.text}`,
         { message_thread_id: topicId },
       );
+      this.logger.log(`message forwarded to support group topicId=${topicId} from tgId=${tgUser.id}`);
       await ctx.reply('✅ Сообщение отправлено! Ответим как можно скорее.');
     });
   }
@@ -317,6 +341,7 @@ export class TelegramBotService
   @Cron('0 10 * * *')
   async notifyExpiringUsers(): Promise<number> {
     if (!this.bot) return 0;
+    this.logger.log('notifyExpiringUsers: start');
 
     let expiring: Array<{ shortUuid: string; uuid: string }>;
     try {
@@ -326,10 +351,15 @@ export class TelegramBotService
       return 0;
     }
 
+    this.logger.log(`notifyExpiringUsers: ${expiring.length} users expiring soon`);
+
     let count = 0;
     for (const { shortUuid, uuid } of expiring) {
       const user = await this.userRepo.findOne({ where: { shortUuid } });
-      if (!user?.telegramId) continue;
+      if (!user?.telegramId) {
+        this.logger.warn(`notifyExpiringUsers: no telegramId for shortUuid=${shortUuid}`);
+        continue;
+      }
 
       const payUrl = `${PAY_BASE_URL}/api/pay?userId=${uuid}`;
       try {
@@ -338,11 +368,14 @@ export class TelegramBotService
           MSG_EXPIRY_NOTIFICATION,
           { reply_markup: this.payButton(payUrl).reply_markup },
         );
+        this.logger.log(`notifyExpiringUsers: notified tgId=${user.telegramId} shortUuid=${shortUuid}`);
         count++;
       } catch (err) {
         this.logger.warn(`Failed to notify user ${user.telegramId}`, err);
       }
     }
+
+    this.logger.log(`notifyExpiringUsers: done, notified ${count}/${expiring.length}`);
     return count;
   }
 }
