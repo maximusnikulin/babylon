@@ -23,6 +23,9 @@ export class User {
   @Column({ type: 'varchar', length: 32, nullable: true, name: 'short_uuid', unique: true })
   shortUuid: string | null;
 
+  @Column({ type: 'int', nullable: true, name: 'support_topic_id' })
+  supportTopicId: number | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

@@ -38,6 +38,7 @@ import {
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const SUB_PANEL_URL = process.env.SUB_PANEL_URL || '';
 const PAY_BASE_URL = process.env.PAY_BASE_URL || '';
+const SUPPORT_GROUP_ID = process.env.TELEGRAM_SUPPORT_ID || '';
 const ADMIN_IDS = new Set(
   (process.env.ADMIN_TELEGRAM_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
 );
@@ -48,6 +49,8 @@ export class TelegramBotService
 {
   private readonly logger = new Logger(TelegramBotService.name);
   private bot: Telegraf;
+  private readonly supportMode = new Set<string>(); // telegramId → в режиме поддержки
+  private readonly nonDbTopics = new Map<string, number>(); // telegramId → topicId (незарегистрированные)
 
   constructor(
     @InjectRepository(User)
@@ -85,7 +88,7 @@ export class TelegramBotService
   }
 
   private async registerCommands(): Promise<void> {
-    const publicCommands = [CMD_START, CMD_ME];
+    const publicCommands = [CMD_START, CMD_ME, CMD_SUPPORT];
     const adminCommands = [...publicCommands, CMD_REMIND_ME, CMD_PAY_DEBUG, CMD_REMOVE];
 
     await this.bot.telegram.setMyCommands(publicCommands);
@@ -107,12 +110,13 @@ export class TelegramBotService
   }
 
   private mainKeyboard() {
-    return Markup.keyboard([[BTN_MY_SUBSCRIPTION]]).resize();
+    return Markup.keyboard([[BTN_MY_SUBSCRIPTION, BTN_SUPPORT]]).resize();
   }
 
   private async handleMySubscription(ctx: any): Promise<void> {
     const tgUser = ctx.from;
     if (!tgUser) return;
+    this.supportMode.delete(tgUser.id.toString());
 
     let user = await this.userRepo.findOne({
       where: { telegramId: tgUser.id.toString() },
@@ -179,8 +183,19 @@ export class TelegramBotService
 
     this.bot.hears(BTN_MY_SUBSCRIPTION, (ctx) => this.handleMySubscription(ctx));
 
-    this.bot.command('support', (ctx) => ctx.reply(MSG_SUPPORT, this.mainKeyboard()));
-    this.bot.hears(BTN_SUPPORT, (ctx) => ctx.reply(MSG_SUPPORT, this.mainKeyboard()));
+    this.bot.command('support', async (ctx) => {
+      const tgUser = ctx.from;
+      if (!tgUser) return;
+      this.supportMode.add(tgUser.id.toString());
+      await ctx.reply(MSG_SUPPORT);
+    });
+
+    this.bot.hears(BTN_SUPPORT, async (ctx) => {
+      const tgUser = ctx.from;
+      if (!tgUser) return;
+      this.supportMode.add(tgUser.id.toString());
+      await ctx.reply(MSG_SUPPORT);
+    });
 
     this.bot.command('pay_debug', async (ctx) => {
       const tgUser = ctx.from;
@@ -233,6 +248,71 @@ export class TelegramBotService
       await ctx.reply(`Пользователь ${telegramId} удалён.`);
     });
 
+    // Двусторонний мост поддержки: user→group и group→user
+    this.bot.on('message', async (ctx) => {
+      if (!SUPPORT_GROUP_ID) return;
+      const msg = ctx.message;
+      const chat = ctx.chat;
+
+      // Support group → User
+      if (chat.id === Number(SUPPORT_GROUP_ID)) {
+        if (ctx.from?.id === ctx.botInfo.id) return;
+        const threadId = (msg as any).message_thread_id as number | undefined;
+        if (!threadId) return;
+
+        const user = await this.userRepo.findOne({ where: { supportTopicId: threadId } });
+        if (user?.telegramId) {
+          await this.bot.telegram.copyMessage(user.telegramId, Number(SUPPORT_GROUP_ID), msg.message_id).catch((err) => {
+            this.logger.warn(`Failed to forward support reply to ${user.telegramId}`, err);
+          });
+          return;
+        }
+        for (const [tgId, topicId] of this.nonDbTopics) {
+          if (topicId === threadId) {
+            await this.bot.telegram.copyMessage(tgId, Number(SUPPORT_GROUP_ID), msg.message_id).catch(() => {});
+            return;
+          }
+        }
+        return;
+      }
+
+      // User → Support (только личка, только в режиме поддержки)
+      if (chat.type !== 'private') return;
+      const tgUser = ctx.from;
+      if (!tgUser || !this.supportMode.has(tgUser.id.toString())) return;
+      if (!('text' in msg) || !msg.text) return;
+      if (msg.text.startsWith('/')) return;
+      if (msg.text === BTN_MY_SUBSCRIPTION || msg.text === BTN_SUPPORT) return;
+
+      const user = await this.userRepo.findOne({ where: { telegramId: tgUser.id.toString() } });
+      let topicId: number | undefined = user?.supportTopicId ?? this.nonDbTopics.get(tgUser.id.toString());
+
+      if (!topicId) {
+        try {
+          const topicName = tgUser.username ? `@${tgUser.username}` : `ID ${tgUser.id}`;
+          const topic = await this.bot.telegram.createForumTopic(Number(SUPPORT_GROUP_ID), topicName);
+          topicId = topic.message_thread_id;
+          if (user) {
+            user.supportTopicId = topicId;
+            await this.userRepo.save(user);
+          } else {
+            this.nonDbTopics.set(tgUser.id.toString(), topicId);
+          }
+        } catch (err) {
+          this.logger.error('Failed to create support topic', err);
+          await ctx.reply('Не удалось создать обращение. Попробуй позже.');
+          return;
+        }
+      }
+
+      const senderInfo = tgUser.username ? `@${tgUser.username} (${tgUser.id})` : `User ${tgUser.id}`;
+      await this.bot.telegram.sendMessage(
+        Number(SUPPORT_GROUP_ID),
+        `${senderInfo}:\n${msg.text}`,
+        { message_thread_id: topicId },
+      );
+      await ctx.reply('✅ Сообщение отправлено! Ответим как можно скорее.');
+    });
   }
 
   @Cron('0 10 * * *')
