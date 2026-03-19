@@ -125,9 +125,8 @@ export class TelegramBotService
     if (!user) {
       let rmnwId: string;
       let shortUuid: string;
-      let password: string | null;
       try {
-        ({ rmnwId, shortUuid, password } = await this.userService.createUserWithSubscription(
+        ({ rmnwId, shortUuid } = await this.userService.createUserWithSubscription(
           tgUser.id,
           tgUser.username,
         ));
@@ -139,7 +138,7 @@ export class TelegramBotService
 
       const subUrl = `${SUB_PANEL_URL}/${shortUuid}`;
       const payUrl = `${PAY_BASE_URL}/api/pay?userId=${rmnwId}`;
-      await ctx.reply(msgNewUser(subUrl, password, shortUuid), this.payButton(payUrl));
+      await ctx.reply(msgNewUser(subUrl, shortUuid), { parse_mode: 'Markdown', ...this.payButton(payUrl) });
       return;
     }
 
@@ -166,7 +165,7 @@ export class TelegramBotService
 
     await ctx.reply(
       msgSubscriptionPage(subUrl, user.shortUuid, expireText),
-      showPayButton ? this.payButton(payUrl) : {},
+      { parse_mode: 'Markdown', ...(showPayButton ? this.payButton(payUrl) : {}) },
     );
   }
 

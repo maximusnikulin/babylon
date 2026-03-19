@@ -38,7 +38,7 @@ export const msgExpireDate = (formatted: string) =>
   `\nПодписка действует до: ${formatted}`;
 
 export const msgSubscriptionPage = (subUrl: string, shortUuid: string | null, expireText = '') =>
-  `Твоя страница подписки:\n${subUrl}${expireText}\n\nID: \`${shortUuid ?? '—'}\``;
+  `[Твоя страница подписки](${subUrl})${expireText}\n\nID: \`${shortUuid ?? '—'}\``;
 
-export const msgNewUser = (subUrl: string, password: string | null, shortUuid: string) =>
-  `Вот твоя ссылка на подписку:\n${subUrl}${password ? `\n\nПароль: ${password}` : ''}\n\nID: \`${shortUuid}\`\n\nПробный период — 7 дней. После окончания оплати подписку, чтобы продолжить пользоваться.`;
+export const msgNewUser = (subUrl: string, shortUuid: string) =>
+  `[Твоя страница подписки](${subUrl})\n\nID: \`${shortUuid}\`\n\nПробный период — 7 дней. После окончания оплати подписку, чтобы продолжить пользоваться.`;
