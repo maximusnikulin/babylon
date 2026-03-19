@@ -66,6 +66,9 @@ export class TelegramBotService
       return;
     }
     this.bot = new Telegraf(BOT_TOKEN);
+    this.bot.catch((err, ctx) => {
+      this.logger.error(`Unhandled bot error for update_id=${ctx.update?.update_id}`, err);
+    });
     this.registerHandlers();
     this.registerCommands().catch((err) => this.logger.error('Failed to register commands', err));
     this.bot.launch({ dropPendingUpdates: true }).catch((err) => this.logger.error('Bot launch failed', err));
@@ -275,7 +278,13 @@ export class TelegramBotService
         const threadId = (msg as any).message_thread_id as number | undefined;
         if (!threadId) return;
 
-        const user = await this.userRepo.findOne({ where: { supportTopicId: threadId } });
+        let user: User | null = null;
+        try {
+          user = await this.userRepo.findOne({ where: { supportTopicId: threadId } });
+        } catch (err) {
+          this.logger.error(`Failed to query user for topicId=${threadId}`, err);
+          return;
+        }
         if (user?.telegramId) {
           this.logger.log(`support reply: topicId=${threadId} → tgId=${user.telegramId}`);
           await this.bot.telegram.copyMessage(user.telegramId, Number(SUPPORT_GROUP_ID), msg.message_id).catch((err) => {
