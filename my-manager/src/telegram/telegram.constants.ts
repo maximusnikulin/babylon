@@ -35,7 +35,7 @@ export const MSG_REMIND_ME_DONE = (count: number) =>
   `Уведомления отправлены: ${count} пользователей.`;
 
 export const msgExpireDate = (formatted: string) =>
-  `\nПодписка действует до: ${formatted}`;
+  `\nПодписка действует до ${formatted}`;
 
 export const msgSubscriptionPage = (subUrl: string, shortUuid: string | null, expireText = '') =>
   `[Твоя страница подписки](${subUrl})${expireText}\n\nID: \`${shortUuid ?? '—'}\``;
