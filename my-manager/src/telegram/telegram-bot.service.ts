@@ -165,7 +165,7 @@ export class TelegramBotService
 
     await ctx.reply(
       msgSubscriptionPage(subUrl, user.shortUuid, expireText),
-      { parse_mode: 'Markdown', ...(showPayButton ? this.payButton(payUrl) : {}) },
+      { parse_mode: 'Markdown', disable_web_page_preview: true, ...(showPayButton ? this.payButton(payUrl) : {}) },
     );
   }
 
