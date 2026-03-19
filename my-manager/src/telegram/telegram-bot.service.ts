@@ -123,10 +123,10 @@ export class TelegramBotService
     });
 
     if (!user) {
-      let rmnwId: string;
+      let uuid: string;
       let shortUuid: string;
       try {
-        ({ rmnwId, shortUuid } = await this.userService.createUserWithSubscription(
+        ({ uuid, shortUuid } = await this.userService.createUserWithSubscription(
           tgUser.id,
           tgUser.username,
         ));
@@ -137,18 +137,18 @@ export class TelegramBotService
       }
 
       const subUrl = `${SUB_PANEL_URL}/${shortUuid}`;
-      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${rmnwId}`;
+      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${uuid}`;
       await ctx.reply(msgNewUser(subUrl, shortUuid), { parse_mode: 'Markdown', ...this.payButton(payUrl) });
       return;
     }
 
-    const subUrl = `${SUB_PANEL_URL}/${user.shortUuid ?? user.rmnwId}`;
-    const payUrl = `${PAY_BASE_URL}/api/pay?userId=${user.rmnwId}`;
+    const subUrl = `${SUB_PANEL_URL}/${user.shortUuid ?? user.uuid}`;
+    const payUrl = `${PAY_BASE_URL}/api/pay?userId=${user.uuid}`;
 
     let expireText = '';
     let showPayButton = false;
     try {
-      const expireAt = await this.userService.getUserExpireAt(user.rmnwId);
+      const expireAt = await this.userService.getUserExpireAt(user.uuid);
       if (expireAt) {
         const formatted = expireAt.toLocaleDateString('ru-RU', {
           day: 'numeric',
@@ -209,7 +209,7 @@ export class TelegramBotService
         return;
       }
 
-      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${user.rmnwId}&debug=1`;
+      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${user.uuid}&debug=1`;
       await ctx.reply(
         MSG_DEBUG_PAY,
         this.payButton(payUrl),
@@ -318,7 +318,7 @@ export class TelegramBotService
   async notifyExpiringUsers(): Promise<number> {
     if (!this.bot) return 0;
 
-    let expiring: Array<{ shortUuid: string; rmnwId: string }>;
+    let expiring: Array<{ shortUuid: string; uuid: string }>;
     try {
       expiring = await this.userService.getUsersExpiringSoonToNotify();
     } catch (err) {
@@ -327,11 +327,11 @@ export class TelegramBotService
     }
 
     let count = 0;
-    for (const { shortUuid, rmnwId } of expiring) {
+    for (const { shortUuid, uuid } of expiring) {
       const user = await this.userRepo.findOne({ where: { shortUuid } });
       if (!user?.telegramId) continue;
 
-      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${rmnwId}`;
+      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${uuid}`;
       try {
         await this.bot.telegram.sendMessage(
           user.telegramId,

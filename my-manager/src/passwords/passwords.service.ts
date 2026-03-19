@@ -13,23 +13,23 @@ export class PasswordsService {
 
   private findByToken(token: string): Promise<User | null> {
     return this.userRepo.findOne({
-      where: [{ shortUuid: token }, { rmnwId: token }],
+      where: [{ shortUuid: token }, { uuid: token }],
     });
   }
 
   async hasPassword(userToken: string): Promise<boolean> {
     const user = await this.findByToken(userToken);
-    return user?.passwordHash != null;
+    return user?.subPassword != null;
   }
 
   async checkPassword(userToken: string, password: string): Promise<boolean> {
     const user = await this.findByToken(userToken);
-    if (!user?.passwordHash) return false;
+    if (!user?.subPassword) return false;
     const hash = crypto.createHash('sha256').update(password).digest('hex');
     try {
       return crypto.timingSafeEqual(
         Buffer.from(hash),
-        Buffer.from(user.passwordHash),
+        Buffer.from(user.subPassword),
       );
     } catch {
       return false;
@@ -41,7 +41,7 @@ export class PasswordsService {
     if (!user) return null;
     const password = crypto.randomBytes(9).toString('base64').slice(0, 12);
     const hash = crypto.createHash('sha256').update(password).digest('hex');
-    user.passwordHash = hash;
+    user.subPassword = hash;
     await this.userRepo.save(user);
     return password;
   }

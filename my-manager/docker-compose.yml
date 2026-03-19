@@ -6,25 +6,6 @@ x-logging: &logging
       max-file: "5"
 
 services:
-  my-manager-db:
-    image: postgres:17.6
-    container_name: my-manager-db
-    hostname: my-manager-db
-    restart: always
-    <<: *logging
-    env_file: .env
-    environment:
-      - TZ=UTC
-    volumes:
-      - my-manager-db-data:/var/lib/postgresql/data
-    networks:
-      - app-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 3s
-      timeout: 10s
-      retries: 3
-
   my-manager:
     build:
       dockerfile: Dockerfile
@@ -33,22 +14,16 @@ services:
     hostname: my-manager
     restart: always
     <<: *logging
-    env_file: .env
+    env_file:
+      - ../.env
+      - .env
     environment:
-      - DB_HOST=my-manager-db
+      - DB_HOST=remnawave-db
       - DB_PORT=5432
     networks:
       - app-network
-    depends_on:
-      my-manager-db:
-        condition: service_healthy
 
 networks:
   app-network:
     name: app-network
     external: true
-
-volumes:
-  my-manager-db-data:
-    name: my-manager-db-data
-    driver: local

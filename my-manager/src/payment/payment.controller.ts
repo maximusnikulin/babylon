@@ -37,7 +37,7 @@ export class PaymentController {
   ) {}
 
   private async notifyUser(rmnwId: string, message: string): Promise<void> {
-    const user = await this.userRepo.findOne({ where: { rmnwId } }).catch(() => null);
+    const user = await this.userRepo.findOne({ where: { uuid: rmnwId } }).catch(() => null);
     if (user?.telegramId) {
       await this.telegram.sendMessage(user.telegramId, message).catch(() => {});
     }
@@ -115,7 +115,7 @@ export class PaymentController {
       throw new InternalServerErrorException('Failed to extend subscription');
     }
 
-    const user = await this.userRepo.findOne({ where: { rmnwId } });
+    const user = await this.userRepo.findOne({ where: { uuid: rmnwId } });
     if (user?.telegramId) {
       await this.telegram.sendMessage(
         user.telegramId,

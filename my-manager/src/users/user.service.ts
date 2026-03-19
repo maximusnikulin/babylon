@@ -29,8 +29,8 @@ export class UserService {
     return remaining > 0 && remaining <= EXPIRY_BUTTON_THRESHOLD_MS;
   }
 
-  async getUserExpireAt(rmnwId: string): Promise<Date | null> {
-    const resp = await undiciRequest(`${PANEL_URL}/api/users/${rmnwId}`, {
+  async getUserExpireAt(uuid: string): Promise<Date | null> {
+    const resp = await undiciRequest(`${PANEL_URL}/api/users/${uuid}`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${PANEL_API_TOKEN}` },
     });
@@ -43,7 +43,7 @@ export class UserService {
     return expireAt ? new Date(expireAt) : null;
   }
 
-  async getUsersExpiringSoonToNotify(): Promise<Array<{ shortUuid: string; rmnwId: string }>> {
+  async getUsersExpiringSoonToNotify(): Promise<Array<{ shortUuid: string; uuid: string }>> {
     const resp = await undiciRequest(`${PANEL_URL}/api/users`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${PANEL_API_TOKEN}` },
@@ -64,7 +64,7 @@ export class UserService {
         const now = Date.now();
         return expireAt.getTime() > now && expireAt.getTime() - now <= EXPIRY_NOTIFY_THRESHOLD_MS;
       })
-      .map((u: any) => ({ shortUuid: u.shortUuid as string, rmnwId: u.uuid as string }));
+      .map((u: any) => ({ shortUuid: u.shortUuid as string, uuid: u.uuid as string }));
   }
 
   private async createRemnawaveUser(
@@ -99,18 +99,16 @@ export class UserService {
   async createUserWithSubscription(
     telegramId: number,
     username?: string,
-  ): Promise<{ rmnwId: string; shortUuid: string; password: string | null }> {
-    const { uuid: rmnwId, shortUuid } = await this.createRemnawaveUser(
+  ): Promise<{ uuid: string; shortUuid: string; password: string | null }> {
+    const { uuid, shortUuid } = await this.createRemnawaveUser(
       telegramId,
       username ?? `user_${telegramId}`,
     );
 
-    const user = this.userRepo.create({ rmnwId, shortUuid, telegramId: telegramId.toString() });
-    await this.userRepo.save(user);
-    this.logger.log(`Created local user rmnwId=${rmnwId} shortUuid=${shortUuid}`);
+    this.logger.log(`Created Remnawave user uuid=${uuid} shortUuid=${shortUuid}`);
 
-    const password = await this.passwordsService.setPassword(rmnwId);
-    return { rmnwId, shortUuid, password };
+    const password = await this.passwordsService.setPassword(uuid);
+    return { uuid, shortUuid, password };
   }
 
   async deleteUser(shortUuid: string): Promise<void> {
@@ -119,7 +117,7 @@ export class UserService {
       throw new Error(`User with shortUuid=${shortUuid} not found`);
     }
 
-    const resp = await undiciRequest(`${PANEL_URL}/api/users/${user.rmnwId}`, {
+    const resp = await undiciRequest(`${PANEL_URL}/api/users/${user.uuid}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${PANEL_API_TOKEN}` },
     });
@@ -128,19 +126,18 @@ export class UserService {
       throw new Error(`Remnawave DELETE returned ${resp.statusCode}`);
     }
 
-    await this.userRepo.remove(user);
-    this.logger.log(`Deleted user shortUuid=${shortUuid} rmnwId=${user.rmnwId}`);
+    this.logger.log(`Deleted user shortUuid=${shortUuid} uuid=${user.uuid}`);
   }
 
-  async extendSubscription(rmnwId: string): Promise<Date> {
-    const getResp = await undiciRequest(`${PANEL_URL}/api/users/${rmnwId}`, {
+  async extendSubscription(uuid: string): Promise<Date> {
+    const getResp = await undiciRequest(`${PANEL_URL}/api/users/${uuid}`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${PANEL_API_TOKEN}` },
     });
 
     if (getResp.statusCode !== 200) {
       const body = await getResp.body.text();
-      throw new Error(`Failed to get user ${rmnwId}: ${getResp.statusCode} ${body}`);
+      throw new Error(`Failed to get user ${uuid}: ${getResp.statusCode} ${body}`);
     }
 
     const userJson = (await getResp.body.json()) as any;
@@ -158,7 +155,7 @@ export class UserService {
         Authorization: `Bearer ${PANEL_API_TOKEN}`,
       },
       body: JSON.stringify({
-        uuid: rmnwId,
+        uuid,
         expireAt: newExpireAt.toISOString(),
         trafficLimitBytes: TRAFFIC_LIMIT_BYTES,
         lastTrafficResetAt: new Date().toISOString(),
@@ -167,11 +164,11 @@ export class UserService {
 
     if (patchResp.statusCode !== 200) {
       const body = await patchResp.body.text();
-      throw new Error(`Failed to extend subscription for ${rmnwId}: ${patchResp.statusCode} ${body}`);
+      throw new Error(`Failed to extend subscription for ${uuid}: ${patchResp.statusCode} ${body}`);
     }
 
     await patchResp.body.text();
-    this.logger.log(`Extended subscription for ${rmnwId} until ${newExpireAt.toISOString()}`);
+    this.logger.log(`Extended subscription for ${uuid} until ${newExpireAt.toISOString()}`);
     return newExpireAt;
   }
 }
