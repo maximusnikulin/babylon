@@ -3,7 +3,7 @@ export const CMD_ME = { command: 'me', description: 'Моя подписка' };
 export const CMD_SUPPORT = { command: 'support', description: 'Поддержка' };
 export const CMD_REMIND_ME = { command: 'remind_me', description: 'Разослать уведомления истекающим' };
 export const CMD_PAY_DEBUG = { command: 'pay_debug', description: 'Кнопка оплаты (debug)' };
-export const CMD_REMOVE = { command: 'remove', description: 'Удалить пользователя по telegramId' };
+export const CMD_REMOVE = { command: 'remove', description: 'Удалить пользователя по shortUuid' };
 
 export const BTN_MY_SUBSCRIPTION = 'Моя подписка';
 export const BTN_SUPPORT = 'Поддержка';
@@ -37,8 +37,8 @@ export const MSG_REMIND_ME_DONE = (count: number) =>
 export const msgExpireDate = (formatted: string) =>
   `\nПодписка действует до: ${formatted}`;
 
-export const msgSubscriptionPage = (subUrl: string, expireText = '') =>
-  `Твоя страница подписки:\n${subUrl}${expireText}`;
+export const msgSubscriptionPage = (subUrl: string, shortUuid: string | null, expireText = '') =>
+  `Твоя страница подписки:\n${subUrl}${expireText}\n\nID: \`${shortUuid ?? '—'}\``;
 
-export const msgNewUser = (subUrl: string, password: string | null) =>
-  `Вот твоя ссылка на подписку:\n${subUrl}${password ? `\n\nПароль: ${password}` : ''}\n\nПробный период — 7 дней. После окончания оплати подписку, чтобы продолжить пользоваться.`;
+export const msgNewUser = (subUrl: string, password: string | null, shortUuid: string) =>
+  `Вот твоя ссылка на подписку:\n${subUrl}${password ? `\n\nПароль: ${password}` : ''}\n\nID: \`${shortUuid}\`\n\nПробный период — 7 дней. После окончания оплати подписку, чтобы продолжить пользоваться.`;

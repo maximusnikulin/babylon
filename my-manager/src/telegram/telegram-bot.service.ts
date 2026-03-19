@@ -139,7 +139,7 @@ export class TelegramBotService
 
       const subUrl = `${SUB_PANEL_URL}/${shortUuid}`;
       const payUrl = `${PAY_BASE_URL}/api/pay?userId=${rmnwId}`;
-      await ctx.reply(msgNewUser(subUrl, password), this.payButton(payUrl));
+      await ctx.reply(msgNewUser(subUrl, password, shortUuid), this.payButton(payUrl));
       return;
     }
 
@@ -165,7 +165,7 @@ export class TelegramBotService
     }
 
     await ctx.reply(
-      msgSubscriptionPage(subUrl, expireText),
+      msgSubscriptionPage(subUrl, user.shortUuid, expireText),
       showPayButton ? this.payButton(payUrl) : {},
     );
   }
@@ -230,22 +230,22 @@ export class TelegramBotService
       if (!tgUser || !this.isAdmin(tgUser.id)) return;
 
       const args = ctx.message.text.split(' ').slice(1);
-      const telegramId = args[0]?.trim();
-      if (!telegramId) {
-        await ctx.reply('Использование: /remove <telegramId>');
+      const shortUuid = args[0]?.trim();
+      if (!shortUuid) {
+        await ctx.reply('Использование: /remove <shortUuid>');
         return;
       }
 
       try {
-        await this.userService.deleteUser(telegramId);
+        await this.userService.deleteUser(shortUuid);
       } catch (err) {
-        this.logger.error(`Failed to delete user telegramId=${telegramId}`, err);
+        this.logger.error(`Failed to delete user shortUuid=${shortUuid}`, err);
         await ctx.reply(`Ошибка: ${(err as Error).message}`);
         return;
       }
 
-      this.logger.log(`User telegramId=${telegramId} deleted by admin ${tgUser.id}`);
-      await ctx.reply(`Пользователь ${telegramId} удалён.`);
+      this.logger.log(`User shortUuid=${shortUuid} deleted by admin ${tgUser.id}`);
+      await ctx.reply(`Пользователь ${shortUuid} удалён.`);
     });
 
     // Двусторонний мост поддержки: user→group и group→user

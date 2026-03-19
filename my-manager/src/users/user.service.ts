@@ -113,10 +113,10 @@ export class UserService {
     return { rmnwId, shortUuid, password };
   }
 
-  async deleteUser(telegramId: string): Promise<void> {
-    const user = await this.userRepo.findOne({ where: { telegramId } });
+  async deleteUser(shortUuid: string): Promise<void> {
+    const user = await this.userRepo.findOne({ where: { shortUuid } });
     if (!user) {
-      throw new Error(`User with telegramId=${telegramId} not found`);
+      throw new Error(`User with shortUuid=${shortUuid} not found`);
     }
 
     const resp = await undiciRequest(`${PANEL_URL}/api/users/${user.rmnwId}`, {
@@ -129,7 +129,7 @@ export class UserService {
     }
 
     await this.userRepo.remove(user);
-    this.logger.log(`Deleted user telegramId=${telegramId} rmnwId=${user.rmnwId}`);
+    this.logger.log(`Deleted user shortUuid=${shortUuid} rmnwId=${user.rmnwId}`);
   }
 
   async extendSubscription(rmnwId: string): Promise<Date> {
