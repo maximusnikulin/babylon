@@ -268,7 +268,10 @@ export class TelegramBotService
 
     // Двусторонний мост поддержки: user→group и group→user
     this.bot.on('message', async (ctx) => {
-      if (!SUPPORT_GROUP_ID) return;
+      if (!SUPPORT_GROUP_ID) {
+        this.logger.error("SUPPORT_GROUP_ID not found") 
+        return;
+      }
       const msg = ctx.message;
       const chat = ctx.chat;
 
