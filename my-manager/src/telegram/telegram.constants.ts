@@ -4,6 +4,7 @@ export const CMD_SUPPORT = { command: 'support', description: 'Поддержк�
 export const CMD_REMIND_ME = { command: 'remind_me', description: 'Разослать уведомления истекающим' };
 export const CMD_PAY_DEBUG = { command: 'pay_debug', description: 'Кнопка оплаты (debug)' };
 export const CMD_REMOVE = { command: 'remove', description: 'Удалить пользователя по shortUuid' };
+export const CMD_INVITE = { command: 'invite', description: 'Создать инвайт-код' };
 
 export const BTN_MY_SUBSCRIPTION = 'Моя подписка';
 export const BTN_SUPPORT = 'Поддержка';
@@ -42,3 +43,12 @@ export const msgSubscriptionPage = (subUrl: string, shortUuid: string | null, ex
 
 export const msgNewUser = (subUrl: string, shortUuid: string) =>
   `[Твоя страница подписки](${subUrl})\n\nID: \`${shortUuid}\`\n\nПробный период — 7 дней. После окончания оплати подписку, чтобы продолжить пользоваться.`;
+
+export const MSG_INVITE_PROMPT =
+  '🔑 Введите пригласительный код, чтобы получить доступ:';
+
+export const MSG_INVITE_INVALID =
+  '❌ Неверный или уже использованный код. Попробуйте ещё раз или обратитесь к тому, кто вас пригласил.';
+
+export const msgInviteCreated = (code: string) =>
+  `✅ Инвайт-код создан: \`${code}\`\n\nПередайте его пользователю — он одноразовый.`;

@@ -13,6 +13,7 @@ import { Cron } from '@nestjs/schedule';
 import { User } from '../users/user.entity';
 import { UserService } from '../users/user.service';
 import { YookassaService } from '../payment/yookassa.service';
+import { InviteService } from '../invites/invite.service';
 import {
   CMD_START,
   CMD_ME,
@@ -20,17 +21,21 @@ import {
   CMD_REMIND_ME,
   CMD_PAY_DEBUG,
   CMD_REMOVE,
+  CMD_INVITE,
   BTN_PAY,
   BTN_MY_SUBSCRIPTION,
   BTN_SUPPORT,
   MSG_DEBUG_PAY,
   MSG_EXPIRY_NOTIFICATION,
+  MSG_INVITE_INVALID,
+  MSG_INVITE_PROMPT,
   MSG_NOT_REGISTERED,
   MSG_SUPPORT,
   MSG_REMIND_ME_DONE,
   MSG_SUBSCRIPTION_ERROR,
   MSG_WELCOME,
   msgExpireDate,
+  msgInviteCreated,
   msgNewUser,
   msgSubscriptionPage,
 } from './telegram.constants';
@@ -50,6 +55,7 @@ export class TelegramBotService
   private readonly logger = new Logger(TelegramBotService.name);
   private bot: Telegraf;
   private readonly supportMode = new Set<string>(); // telegramId → в режиме поддержки
+  private readonly inviteAwait = new Set<string>(); // telegramId → ожидает ввода инвайт-кода
   private readonly nonDbTopics = new Map<string, number>(); // telegramId → topicId (незарегистрированные)
 
   constructor(
@@ -58,6 +64,7 @@ export class TelegramBotService
     private readonly userService: UserService,
     @Inject(forwardRef(() => YookassaService))
     private readonly yookassa: YookassaService,
+    private readonly inviteService: InviteService,
   ) {}
 
   onApplicationBootstrap() {
@@ -94,7 +101,7 @@ export class TelegramBotService
 
   private async registerCommands(): Promise<void> {
     const publicCommands = [CMD_START, CMD_ME, CMD_SUPPORT];
-    const adminCommands = [...publicCommands, CMD_REMIND_ME, CMD_PAY_DEBUG, CMD_REMOVE];
+    const adminCommands = [...publicCommands, CMD_REMIND_ME, CMD_PAY_DEBUG, CMD_REMOVE, CMD_INVITE];
 
     await this.bot.telegram.setMyCommands(publicCommands);
 
@@ -130,24 +137,9 @@ export class TelegramBotService
     });
 
     if (!user) {
-      this.logger.log(`new user ${tgUser.id} (@${tgUser.username}) — creating subscription`);
-      let uuid: string;
-      let shortUuid: string;
-      try {
-        ({ uuid, shortUuid } = await this.userService.createUserWithSubscription(
-          tgUser.id,
-          tgUser.username,
-        ));
-      } catch (err) {
-        this.logger.error(`Failed to create user for tgId=${tgUser.id}`, err);
-        await ctx.reply(MSG_SUBSCRIPTION_ERROR, this.mainKeyboard());
-        return;
-      }
-
-      this.logger.log(`user created: tgId=${tgUser.id} uuid=${uuid} shortUuid=${shortUuid}`);
-      const subUrl = `${SUB_PANEL_URL}/${shortUuid}`;
-      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${uuid}`;
-      await ctx.reply(msgNewUser(subUrl, shortUuid), { parse_mode: 'Markdown', link_preview_options: { is_disabled: true }, ...this.payButton(payUrl) });
+      this.logger.log(`new user ${tgUser.id} (@${tgUser.username}) — requesting invite code`);
+      this.inviteAwait.add(tgUser.id.toString());
+      await ctx.reply(MSG_INVITE_PROMPT, this.mainKeyboard());
       return;
     }
 
@@ -266,6 +258,16 @@ export class TelegramBotService
       await ctx.reply(`Пользователь ${shortUuid} удалён.`);
     });
 
+    this.bot.command('invite', async (ctx) => {
+      const tgUser = ctx.from;
+      this.logger.log(`/invite from ${tgUser?.id} (@${tgUser?.username}), isAdmin=${this.isAdmin(tgUser?.id)}`);
+      if (!tgUser || !this.isAdmin(tgUser.id)) return;
+
+      const code = await this.inviteService.createInviteCode();
+      this.logger.log(`invite code created: ${code} by admin ${tgUser.id}`);
+      await ctx.reply(msgInviteCreated(code), { parse_mode: 'Markdown' });
+    });
+
     // Двусторонний мост поддержки: user→group и group→user
     this.bot.on('message', async (ctx) => {
       if (!SUPPORT_GROUP_ID) {
@@ -309,10 +311,52 @@ export class TelegramBotService
       // User → Support (только личка, только в режиме поддержки)
       if (chat.type !== 'private') return;
       const tgUser = ctx.from;
-      if (!tgUser || !this.supportMode.has(tgUser.id.toString())) return;
+      if (!tgUser) return;
       if (!('text' in msg) || !msg.text) return;
       if (msg.text.startsWith('/')) return;
       if (msg.text === BTN_MY_SUBSCRIPTION || msg.text === BTN_SUPPORT) return;
+
+      // Обработка ввода инвайт-кода
+      if (this.inviteAwait.has(tgUser.id.toString())) {
+        const code = msg.text.trim();
+        this.logger.log(`invite code attempt from tgId=${tgUser.id}: ${code}`);
+
+        // Сначала проверяем код — если невалидный, пользователь не создаётся
+        const isValid = await this.inviteService.isCodeValid(code);
+        if (!isValid) {
+          this.logger.warn(`invalid invite code '${code}' from tgId=${tgUser.id}`);
+          await ctx.reply(MSG_INVITE_INVALID);
+          return;
+        }
+
+        let uuid: string;
+        let shortUuid: string;
+        try {
+          ({ uuid, shortUuid } = await this.userService.createUserWithSubscription(
+            tgUser.id,
+            tgUser.username,
+          ));
+        } catch (err) {
+          this.logger.error(`Failed to create user for tgId=${tgUser.id} during invite`, err);
+          await ctx.reply(MSG_SUBSCRIPTION_ERROR, this.mainKeyboard());
+          return;
+        }
+
+        await this.inviteService.useCode(code, shortUuid);
+        this.inviteAwait.delete(tgUser.id.toString());
+        this.logger.log(`invite code '${code}' used by tgId=${tgUser.id}, shortUuid=${shortUuid}`);
+
+        const subUrl = `${SUB_PANEL_URL}/${shortUuid}`;
+        const payUrl = `${PAY_BASE_URL}/api/pay?userId=${uuid}`;
+        await ctx.reply(msgNewUser(subUrl, shortUuid), {
+          parse_mode: 'Markdown',
+          link_preview_options: { is_disabled: true },
+          ...this.payButton(payUrl),
+        });
+        return;
+      }
+
+      if (!this.supportMode.has(tgUser.id.toString())) return;
 
       this.logger.log(`support message from ${tgUser.id} (@${tgUser.username})`);
 

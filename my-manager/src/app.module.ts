@@ -10,6 +10,8 @@ import { YookassaService } from './payment/yookassa.service';
 import { PaymentController } from './payment/payment.controller';
 import { User } from './users/user.entity';
 import { UserService } from './users/user.service';
+import { InviteCode } from './invites/invite-code.entity';
+import { InviteService } from './invites/invite.service';
 
 @Module({
   imports: [
@@ -21,16 +23,16 @@ import { UserService } from './users/user.service';
       username: process.env.POSTGRES_USER || 'postgres',
       password: process.env.POSTGRES_PASSWORD || '',
       database: process.env.POSTGRES_DB || 'postgres',
-      entities: [User],
+      entities: [User, InviteCode],
       migrations: ['dist/migrations/*.js'],
       synchronize: false,
       migrationsRun: true,
       logging: ['error', 'migration'],
     }),
-    TypeOrmModule.forFeature([User]),
+    TypeOrmModule.forFeature([User, InviteCode]),
   ],
   controllers: [PasswordsController, PaymentController],
-  providers: [AuthService, PasswordsService, ProxyMiddleware, TelegramBotService, YookassaService, UserService],
+  providers: [AuthService, PasswordsService, ProxyMiddleware, TelegramBotService, YookassaService, UserService, InviteService],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
