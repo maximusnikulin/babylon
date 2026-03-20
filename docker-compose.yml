@@ -62,6 +62,7 @@ services:
       valkey-server
       --save ""
       --appendonly no
+      --maxmemory 256mb
       --maxmemory-policy noeviction
       --loglevel warning
     healthcheck:
@@ -89,7 +90,7 @@ services:
       - remnawave
 
   remnawave-subscription-page:
-    image: remnawave/subscription-page:latest
+    image: remnawave/subscription-page:7.1.8
     container_name: remnawave-subscription-page
     hostname: remnawave-subscription-page
     <<: [*common, *logging]

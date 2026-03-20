@@ -70,7 +70,7 @@ babylon/
 | remnawave-db                 | postgres:17.6                       | —                 | app-network | БД                            |
 | remnawave-redis              | valkey/valkey:8.1-alpine            | —                 | app-network | Кеш                           |
 | remnawave-nginx              | nginx:1.28                          | 443               | app-network | Proxy панели и подписок       |
-| remnawave-subscription-page  | remnawave/subscription-page:latest  | 127.0.0.1:3010    | app-network | Страница подписки             |
+| remnawave-subscription-page  | remnawave/subscription-page:7.1.8   | 127.0.0.1:3010    | app-network | Страница подписки             |
 | my-manager                   | my-manager:latest (сборка локально) | —                 | app-network | Управление + Telegram бот     |
 | my-manager-db                | postgres:17.6                       | —                 | app-network | БД my-manager                 |
 
