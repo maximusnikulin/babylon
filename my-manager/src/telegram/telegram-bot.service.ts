@@ -116,7 +116,7 @@ export class TelegramBotService
   }
 
   private mainKeyboard() {
-    return Markup.keyboard([[BTN_MY_SUBSCRIPTION, BTN_SUPPORT]]).resize();
+    return Markup.keyboard([[BTN_MY_SUBSCRIPTION, BTN_SUPPORT]]).resize().persistent();
   }
 
   private async handleMySubscription(ctx: any): Promise<void> {
