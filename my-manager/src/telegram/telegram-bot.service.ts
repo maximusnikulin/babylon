@@ -147,7 +147,7 @@ export class TelegramBotService
       this.logger.log(`user created: tgId=${tgUser.id} uuid=${uuid} shortUuid=${shortUuid}`);
       const subUrl = `${SUB_PANEL_URL}/${shortUuid}`;
       const payUrl = `${PAY_BASE_URL}/api/pay?userId=${uuid}`;
-      await ctx.reply(msgNewUser(subUrl, shortUuid), { parse_mode: 'Markdown', ...this.payButton(payUrl) });
+      await ctx.reply(msgNewUser(subUrl, shortUuid), { parse_mode: 'Markdown', link_preview_options: { is_disabled: true }, ...this.payButton(payUrl) });
       return;
     }
 
