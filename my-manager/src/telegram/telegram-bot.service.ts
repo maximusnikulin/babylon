@@ -146,10 +146,8 @@ export class TelegramBotService
     this.logger.log(`existing user ${tgUser.id} (@${tgUser.username}) uuid=${user.uuid} shortUuid=${user.shortUuid}`);
 
     const subUrl = `${SUB_PANEL_URL}/${user.shortUuid ?? user.uuid}`;
-    const payUrl = `${PAY_BASE_URL}/api/pay?userId=${user.uuid}`;
 
     let expireText = '';
-    let showPayButton = false;
     try {
       const expireAt = await this.userService.getUserExpireAt(user.uuid);
       if (expireAt) {
@@ -159,9 +157,8 @@ export class TelegramBotService
           year: 'numeric',
           timeZone: 'Europe/Moscow',
         });
-        this.logger.log(`expireAt for ${user.uuid}: ${expireAt.toISOString()} showPayButton=${this.userService.isExpiringSoonToPay(expireAt)}`);
+        this.logger.log(`expireAt for ${user.uuid}: ${expireAt.toISOString()}`);
         expireText = msgExpireDate(formatted);
-        showPayButton = this.userService.isExpiringSoonToPay(expireAt);
       }
     } catch (err) {
       this.logger.warn(`Failed to get expireAt for uuid=${user.uuid}`, err);
@@ -169,7 +166,7 @@ export class TelegramBotService
 
     await ctx.reply(
       msgSubscriptionPage(subUrl, user.shortUuid, expireText),
-      { parse_mode: 'Markdown', disable_web_page_preview: true, ...(showPayButton ? this.payButton(payUrl) : {}) },
+      { parse_mode: 'Markdown', disable_web_page_preview: true },
     );
   }
 
@@ -329,10 +326,9 @@ export class TelegramBotService
           return;
         }
 
-        let uuid: string;
         let shortUuid: string;
         try {
-          ({ uuid, shortUuid } = await this.userService.createUserWithSubscription(
+          ({ shortUuid } = await this.userService.createUserWithSubscription(
             tgUser.id,
             tgUser.username,
           ));
@@ -347,11 +343,9 @@ export class TelegramBotService
         this.logger.log(`invite code '${code}' used by tgId=${tgUser.id}, shortUuid=${shortUuid}`);
 
         const subUrl = `${SUB_PANEL_URL}/${shortUuid}`;
-        const payUrl = `${PAY_BASE_URL}/api/pay?userId=${uuid}`;
         await ctx.reply(msgNewUser(subUrl, shortUuid), {
           parse_mode: 'Markdown',
           link_preview_options: { is_disabled: true },
-          ...this.payButton(payUrl),
         });
         return;
       }
@@ -417,12 +411,10 @@ export class TelegramBotService
         continue;
       }
 
-      const payUrl = `${PAY_BASE_URL}/api/pay?userId=${uuid}`;
       try {
         await this.bot.telegram.sendMessage(
           user.telegramId,
           MSG_EXPIRY_NOTIFICATION,
-          { reply_markup: this.payButton(payUrl).reply_markup },
         );
         this.logger.log(`notifyExpiringUsers: notified tgId=${user.telegramId} shortUuid=${shortUuid}`);
         count++;

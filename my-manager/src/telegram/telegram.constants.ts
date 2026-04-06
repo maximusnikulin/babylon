@@ -30,7 +30,7 @@ export const MSG_DEBUG_PAY =
   '[DEBUG] Кнопка оплаты без проверки подписки (/pay_debug):';
 
 export const MSG_EXPIRY_NOTIFICATION =
-  '⏳ Твоя подписка истекает завтра!\nОплати, чтобы не потерять доступ.';
+  '⏳ Твоя подписка истекает завтра!\nЕсли нужна помощь — напиши в поддержку.';
 
 export const MSG_REMIND_ME_DONE = (count: number) =>
   `Уведомления отправлены: ${count} пользователей.`;
