@@ -101,7 +101,7 @@ case "$DNS_PROVIDER" in
         "$REGRU_USERNAME" "$REGRU_PASSWORD" > "$CREDS_FILE"
       chmod 600 "$CREDS_FILE"
     fi
-    DNS_ARGS=(--dns-regru --dns-regru-credentials "$CREDS_FILE")
+    DNS_ARGS=(--authenticator dns-regru --dns-regru-credentials "$CREDS_FILE")
     ;;
 
   cf)
