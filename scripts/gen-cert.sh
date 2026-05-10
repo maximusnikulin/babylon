@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Выпуск Let's Encrypt сертификата через acme.sh (DNS-01 challenge)
+# Выпуск Let's Encrypt сертификата через certbot (DNS-01 challenge)
 # Поддерживает: reg.ru, Cloudflare, ручной DNS
 # Использование: ./scripts/gen-cert.sh [-f] [-d домен] [-e email] [-p префикс] [--dns regru|cf|manual]
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CERT_BASE="$PROJECT_DIR/nginx-data/cert"
+CERTBOT_DIR="${HOME}/.certbot"
+SECRETS_DIR="${HOME}/.secrets/certbot"
 
 FORCE=false
 DOMAIN=""
@@ -43,7 +45,7 @@ fi
 # --- DNS-провайдер ---
 if [ -z "$DNS_PROVIDER" ]; then
   echo ""
-  echo "Выберите DNS-провайдер для подтверждения владения доменом:"
+  echo "Выберите DNS-провайдер:"
   echo "  1) regru   — reg.ru (API)"
   echo "  2) cf      — Cloudflare (API)"
   echo "  3) manual  — ручное добавление TXT-записи"
@@ -65,36 +67,50 @@ else
   CERT_FILE="$CERT_BASE/fullchain.pem"
 fi
 
-mkdir -p "$CERT_BASE"
+mkdir -p "$CERT_BASE" "$CERTBOT_DIR"/{config,work,logs} "$SECRETS_DIR"
+chmod 700 "$SECRETS_DIR"
 
-# --- Установка acme.sh ---
-ACME="${HOME}/.acme.sh/acme.sh"
-if ! command -v acme.sh &>/dev/null && [ ! -f "$ACME" ]; then
-  echo "acme.sh не найден, устанавливаю..."
-  curl -fsSL https://get.acme.sh | sh -s email="$EMAIL"
+# --- Установка certbot ---
+if ! command -v certbot &>/dev/null; then
+  echo "certbot не найден, устанавливаю..."
+  pip3 install --quiet --user certbot
+  export PATH="${HOME}/.local/bin:$PATH"
 fi
-export PATH="${HOME}/.acme.sh:$PATH"
-ACME="acme.sh"
+
+CERTBOT_COMMON=(
+  --config-dir "$CERTBOT_DIR/config"
+  --work-dir   "$CERTBOT_DIR/work"
+  --logs-dir   "$CERTBOT_DIR/logs"
+)
 
 FORCE_FLAG=""
-[ "$FORCE" = true ] && FORCE_FLAG="--force"
+[ "$FORCE" = true ] && FORCE_FLAG="--force-renewal"
 
 # --- Настройка провайдера и учётных данных ---
 case "$DNS_PROVIDER" in
   regru)
-    if [ -z "${REGRU_Username:-}" ]; then
-      read -rp "Логин reg.ru: " REGRU_Username
-      export REGRU_Username
+    if ! pip3 show certbot-dns-regru &>/dev/null; then
+      echo "Устанавливаю certbot-dns-regru..."
+      pip3 install --quiet --user certbot-dns-regru
     fi
-    if [ -z "${REGRU_Password:-}" ]; then
-      read -rsp "Пароль reg.ru: " REGRU_Password; echo
-      export REGRU_Password
+    CREDS_FILE="$SECRETS_DIR/regru.ini"
+    if [ ! -f "$CREDS_FILE" ]; then
+      read -rp  "Логин reg.ru: "  REGRU_USERNAME
+      read -rsp "Пароль reg.ru: " REGRU_PASSWORD; echo
+      printf 'dns_regru_username = %s\ndns_regru_password = %s\n' \
+        "$REGRU_USERNAME" "$REGRU_PASSWORD" > "$CREDS_FILE"
+      chmod 600 "$CREDS_FILE"
     fi
-    DNS_HOOK="dns_regru"
+    DNS_ARGS=(--dns-regru --dns-regru-credentials "$CREDS_FILE")
     ;;
 
   cf)
-    if [ -z "${CF_Token:-}" ] && [ -z "${CF_Key:-}" ]; then
+    if ! pip3 show certbot-dns-cloudflare &>/dev/null; then
+      echo "Устанавливаю certbot-dns-cloudflare..."
+      pip3 install --quiet --user certbot-dns-cloudflare
+    fi
+    CREDS_FILE="$SECRETS_DIR/cloudflare.ini"
+    if [ ! -f "$CREDS_FILE" ]; then
       echo ""
       echo "Авторизация Cloudflare:"
       echo "  a) API Token (рекомендуется) — Zone → DNS → Edit"
@@ -102,22 +118,24 @@ case "$DNS_PROVIDER" in
       read -rp "Вариант [a]: " CF_AUTH_CHOICE
       case "${CF_AUTH_CHOICE:-a}" in
         a|token)
-          read -rsp "CF API Token: " CF_Token; echo
-          export CF_Token
+          read -rsp "CF API Token: " CF_TOKEN; echo
+          printf 'dns_cloudflare_api_token = %s\n' "$CF_TOKEN" > "$CREDS_FILE"
           ;;
         b|key)
-          read -rp "CF Email: " CF_Email
-          read -rsp "CF Global API Key: " CF_Key; echo
-          export CF_Email CF_Key
+          read -rp  "CF Email: "          CF_EMAIL
+          read -rsp "CF Global API Key: " CF_KEY; echo
+          printf 'dns_cloudflare_email = %s\ndns_cloudflare_api_key = %s\n' \
+            "$CF_EMAIL" "$CF_KEY" > "$CREDS_FILE"
           ;;
         *) echo "Неверный выбор"; exit 1 ;;
       esac
+      chmod 600 "$CREDS_FILE"
     fi
-    DNS_HOOK="dns_cf"
+    DNS_ARGS=(--dns-cloudflare --dns-cloudflare-credentials "$CREDS_FILE")
     ;;
 
   manual)
-    DNS_HOOK="manual"
+    DNS_ARGS=(--manual --preferred-challenges dns)
     ;;
 
   *)
@@ -135,35 +153,32 @@ echo "Сертификат:   $CERT_FILE"
 echo ""
 
 # --- Выпуск сертификата ---
-if [ "$DNS_PROVIDER" = "manual" ]; then
-  echo "Шаг 1/2: запрашиваю TXT-запись у ACME-сервера..."
-  echo ""
-  $ACME --issue --dns \
-    -d "$DOMAIN" \
-    --yes-I-know-dns-manual-mode-enough-go-ahead-please \
-    $FORCE_FLAG
+CERTBOT_ISSUE_FLAGS=(
+  "${CERTBOT_COMMON[@]}"
+  certonly
+  --agree-tos
+  --non-interactive
+  --email "$EMAIL"
+  "${DNS_ARGS[@]}"
+  -d "$DOMAIN"
+)
+[ -n "$FORCE_FLAG" ] && CERTBOT_ISSUE_FLAGS+=("$FORCE_FLAG")
+[ "$DNS_PROVIDER" = "manual" ] && CERTBOT_ISSUE_FLAGS=(
+  "${CERTBOT_COMMON[@]}"
+  certonly
+  --agree-tos
+  --email "$EMAIL"
+  "${DNS_ARGS[@]}"
+  -d "$DOMAIN"
+  $FORCE_FLAG
+)
 
-  echo ""
-  echo "Добавьте TXT-запись выше (_acme-challenge.$DOMAIN) в DNS вашего домена."
-  echo "Проверить распространение: nslookup -type=TXT _acme-challenge.$DOMAIN"
-  echo ""
-  read -rp "Нажмите Enter, когда запись распространится..."
+certbot "${CERTBOT_ISSUE_FLAGS[@]}"
 
-  echo ""
-  echo "Шаг 2/2: получаю сертификат..."
-  $ACME --renew -d "$DOMAIN" \
-    --yes-I-know-dns-manual-mode-enough-go-ahead-please
-
-  $ACME --install-cert -d "$DOMAIN" \
-    --key-file "$KEY_FILE" \
-    --fullchain-file "$CERT_FILE"
-else
-  $ACME --issue --dns "$DNS_HOOK" \
-    -d "$DOMAIN" \
-    --key-file "$KEY_FILE" \
-    --fullchain-file "$CERT_FILE" \
-    $FORCE_FLAG
-fi
+# --- Копирование в nginx-data/cert/ ---
+LIVE_DIR="$CERTBOT_DIR/config/live/$DOMAIN"
+cp "$LIVE_DIR/privkey.pem"   "$KEY_FILE"
+cp "$LIVE_DIR/fullchain.pem" "$CERT_FILE"
 
 echo ""
 echo "Сертификат создан:"
