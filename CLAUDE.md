@@ -109,7 +109,7 @@ docker compose up -d
 ## Скрипты
 
 - `gen-env.sh` — генерация `.env` с рандомными JWT-секретами и паролем БД. Флаг `-f` для перегенерации всех значений
-- `gen-cert.sh` — выпуск Let's Encrypt сертификата через acme.sh (ALPN, порт 8443). Флаги: `-d домен`, `-e email`, `-p префикс`, `-f` принудительный перевыпуск
+- `gen-cert.sh` — выпуск Let's Encrypt сертификата через acme.sh (DNS-01 challenge). Флаги: `-d домен`, `-e email`, `-p префикс`, `-f` принудительный перевыпуск, `--dns regru|cf|manual` выбор DNS-провайдера
 - `gen-node.sh` — создаёт `~/remnawave-node/docker-compose.yml` из вставленного содержимого
 - `update-geo.sh` — скачивает geo-базы Loyalsoldier в `geo-data/`
 - `rerun-and-cron.sh` — настройка cron на хосте

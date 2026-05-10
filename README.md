@@ -209,25 +209,33 @@ babylon/
 
 ## SSL-сертификат
 
-Сертификат выпускается через [acme.sh](https://github.com/acmesh-official/acme.sh) с ALPN-challenge на порту 8443:
+Сертификат выпускается через [acme.sh](https://github.com/acmesh-official/acme.sh) с **DNS-01 challenge** — работает для любых зон, включая `.ru`, без открытых портов.
 
 ```bash
-./scripts/gen-cert.sh                        # интерактивный режим
-./scripts/gen-cert.sh -d example.com         # через флаги
-./scripts/gen-cert.sh -p sub                 # с префиксом → sub.fullchain.pem, sub.privkey.key
-./scripts/gen-cert.sh -f                     # принудительный перевыпуск
+./scripts/gen-cert.sh                              # интерактивный режим
+./scripts/gen-cert.sh -d vpn.example.ru            # через флаги
+./scripts/gen-cert.sh -d vpn.example.ru --dns cf   # с указанием DNS-провайдера
+./scripts/gen-cert.sh -p sub                       # с префиксом → sub.fullchain.pem, sub.privkey.key
+./scripts/gen-cert.sh -f                           # принудительный перевыпуск
 ```
 
-| Флаг | Описание | По умолчанию |
-|------|----------|--------------|
-| `-d` | Домен | интерактивный ввод |
-| `-e` | Email для acme.sh | `janise105@atomicmail.io` |
-| `-p` | Префикс для имён файлов | интерактивный ввод |
-| `-f` | Принудительный перевыпуск | — |
+| Флаг    | Описание                              | По умолчанию      |
+|---------|---------------------------------------|-------------------|
+| `-d`    | Домен                                 | интерактивный ввод |
+| `-e`    | Email для Let's Encrypt               | интерактивный ввод |
+| `-p`    | Префикс для имён файлов               | интерактивный ввод |
+| `-f`    | Принудительный перевыпуск             | —                 |
+| `--dns` | DNS-провайдер: `regru`, `cf`, `manual` | интерактивный выбор |
+
+### DNS-провайдеры
+
+| Провайдер | Описание | Переменные окружения |
+|-----------|----------|----------------------|
+| `regru`   | reg.ru API — автоматически добавляет TXT-запись | `REGRU_Username`, `REGRU_Password` |
+| `cf`      | Cloudflare API — автоматически добавляет TXT-запись | `CF_Token` (API Token) или `CF_Email` + `CF_Key` |
+| `manual`  | Ручной режим — скрипт покажет TXT-запись, дождётся подтверждения | — |
 
 Сертификаты сохраняются в `nginx-data/cert/`. Если `acme.sh` не установлен — установится автоматически.
-
-> Порт 8443 должен быть открыт на время выпуска сертификата.
 
 ## Требования
 
