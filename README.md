@@ -15,13 +15,16 @@ VPN-сервер на базе Remnawave (Xray с веб-панелью) в Dock
 git clone git@github.com:maximusnikulin/babylon.git
 cd babylon
 
-# 1. Создать .env и заполнить секреты (см. раздел «Переменные окружения»)
+# 1. Создать внешнюю Docker-сеть (один раз)
+docker network create app-network
+
+# 2. Создать .env и заполнить секреты (см. раздел «Переменные окружения»)
 cp .env.sample .env
 
-# 2. Выпустить SSL-сертификат через acme.sh
+# 3. Выпустить SSL-сертификат через certbot
 ./scripts/gen-cert.sh
 
-# 3. Запустить
+# 4. Запустить
 docker compose up -d
 ```
 
