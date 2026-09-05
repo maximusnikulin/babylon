@@ -71,6 +71,10 @@ services:
       timeout: 3s
       retries: 3
 
+  # TLS и порт 443 держит edge-gateway (/srv/edge): он терминирует HTTPS для всех
+  # доменов хоста и по SNI отправляет сюда то, что относится к панели и подпискам.
+  # Поэтому здесь больше нет ни публикуемого порта, ни сертификатов — только
+  # маршрутизация, и она осталась прежней. Снаружи сюда попасть нельзя.
   remnawave-nginx:
     image: nginx:1.28
     container_name: remnawave-nginx
@@ -79,13 +83,7 @@ services:
     volumes:
       - ./nginx-data/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./nginx-data/snippets:/etc/nginx/snippets:ro
-      - ./nginx-data/cert/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
-      - ./nginx-data/cert/privkey.key:/etc/nginx/ssl/privkey.key:ro
-      - ./nginx-data/cert/sub.fullchain.pem:/etc/nginx/ssl/sub.fullchain.pem:ro
-      - ./nginx-data/cert/sub.privkey.key:/etc/nginx/ssl/sub.privkey.key:ro
     restart: always
-    ports:
-      - "0.0.0.0:443:443"
     depends_on:
       - remnawave
 

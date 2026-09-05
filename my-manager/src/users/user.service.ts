@@ -29,6 +29,10 @@ export class UserService {
     return remaining > 0 && remaining <= EXPIRY_BUTTON_THRESHOLD_MS;
   }
 
+  isExpiringOrExpired(expireAt: Date): boolean {
+    return expireAt.getTime() - Date.now() <= EXPIRY_BUTTON_THRESHOLD_MS;
+  }
+
   async getUserExpireAt(uuid: string): Promise<Date | null> {
     const resp = await undiciRequest(`${PANEL_URL}/api/users/${uuid}`, {
       method: 'GET',

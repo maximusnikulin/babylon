@@ -9,6 +9,8 @@ export const CMD_INVITE = { command: 'invite', description: 'Создать ин
 export const BTN_MY_SUBSCRIPTION = 'Моя подписка';
 export const BTN_SUPPORT = 'Поддержка';
 export const BTN_PAY = `💳 Оплатить 1 месяц — ${process.env.SUBSCRIPTION_PRICE ?? '179'} руб`;
+export const BTN_I_PAID = 'Я оплатил';
+export const BTN_EXTEND = 'Продлить';
 
 export const MSG_WELCOME =
   '🌐 Привет, я JuluVPN! 👋\n' +  
@@ -52,3 +54,41 @@ export const MSG_INVITE_INVALID =
 
 export const msgInviteCreated = (code: string) =>
   `✅ Инвайт-код создан: \`${code}\`\n\nПередайте его пользователю — он одноразовый.`;
+
+export const MSG_PAID_PENDING =
+  '⏳ Заявка отправлена, ждём подтверждения';
+
+export const MSG_PAID_ALREADY_PENDING =
+  'Заявка уже отправлена, ждём подтверждения';
+
+export const MSG_REQUEST_NOT_FOUND =
+  'Заявка не найдена, попросите пользователя нажать «Я оплатил» заново';
+
+export const MSG_ALREADY_EXTENDED = 'Уже продлено';
+
+export const MSG_EXTEND_FAILED =
+  'Ошибка при продлении, попробуйте ещё раз';
+
+export const msgSubscriptionStillActive = (formatted: string) =>
+  `Подписка активна до ${formatted}`;
+
+export const msgPaymentRequest = (p: {
+  username?: string;
+  telegramId: number;
+  shortUuid: string | null;
+  expireFormatted: string;
+}) => {
+  const who = p.username ? `@${p.username}` : `ID ${p.telegramId}`;
+  return (
+    `💳 Заявка на продление\n\n` +
+    `Пользователь: ${who} (${p.telegramId})\n` +
+    `ID: ${p.shortUuid ?? '—'}\n` +
+    `Подписка до: ${p.expireFormatted}`
+  );
+};
+
+export const msgRequestApproved = (formatted: string, approver: string) =>
+  `✅ Продлено до ${formatted} (${approver})`;
+
+export const msgSubscriptionExtended = (formatted: string) =>
+  `✅ Подписка продлена до ${formatted}`;
