@@ -174,7 +174,18 @@ export class UserService {
     }
 
     await patchResp.body.text();
-    this.logger.log(`Extended subscription for ${uuid} until ${newExpireAt.toISOString()}`);
+
+    const resetResp = await undiciRequest(`${PANEL_URL}/api/users/${uuid}/actions/reset-traffic`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${PANEL_API_TOKEN}` },
+    });
+    if (resetResp.statusCode !== 200) {
+      const body = await resetResp.body.text();
+      throw new Error(`Failed to reset traffic for ${uuid}: ${resetResp.statusCode} ${body}`);
+    }
+    await resetResp.body.text();
+
+    this.logger.log(`Extended subscription for ${uuid} until ${newExpireAt.toISOString()} and reset traffic`);
     return newExpireAt;
   }
 }
