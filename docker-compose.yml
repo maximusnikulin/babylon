@@ -52,6 +52,8 @@ services:
       interval: 3s
       timeout: 10s
       retries: 3
+    ports:
+      - "127.0.0.1:5432:5432"
 
   remnawave-redis:
     image: valkey/valkey:8.1-alpine
@@ -75,6 +77,8 @@ services:
   # доменов хоста и по SNI отправляет сюда то, что относится к панели и подпискам.
   # Поэтому здесь больше нет ни публикуемого порта, ни сертификатов — только
   # маршрутизация, и она осталась прежней. Снаружи сюда попасть нельзя.
+  # Сертификаты по-прежнему лежат в ./nginx-data/cert — их оттуда забирает
+  # /srv/edge/renew.sh.
   remnawave-nginx:
     image: nginx:1.28
     container_name: remnawave-nginx
