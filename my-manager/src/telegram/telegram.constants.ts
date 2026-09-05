@@ -5,6 +5,7 @@ export const CMD_REMIND_ME = { command: 'remind_me', description: 'Разосл�
 export const CMD_PAY_DEBUG = { command: 'pay_debug', description: 'Кнопка оплаты (debug)' };
 export const CMD_REMOVE = { command: 'remove', description: 'Удалить пользователя по shortUuid' };
 export const CMD_INVITE = { command: 'invite', description: 'Создать инвайт-код' };
+export const CMD_NEWS = { command: 'news', description: 'Рассылка всем пользователям' };
 
 export const BTN_MY_SUBSCRIPTION = 'Моя подписка';
 export const BTN_SUPPORT = 'Поддержка';
@@ -36,6 +37,11 @@ export const MSG_EXPIRY_NOTIFICATION =
 
 export const MSG_REMIND_ME_DONE = (count: number) =>
   `Уведомления отправлены: ${count} пользователей.`;
+
+export const MSG_NEWS_USAGE = 'Использование: /news <текст рассылки>';
+
+export const MSG_NEWS_DONE = (sent: number, failed: number) =>
+  `Рассылка завершена: ${sent} отправлено, ${failed} ошибок.`;
 
 export const msgExpireDate = (formatted: string) =>
   `\nПодписка действует до ${formatted}`;

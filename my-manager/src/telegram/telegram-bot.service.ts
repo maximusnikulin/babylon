@@ -22,6 +22,7 @@ import {
   CMD_PAY_DEBUG,
   CMD_REMOVE,
   CMD_INVITE,
+  CMD_NEWS,
   BTN_PAY,
   BTN_MY_SUBSCRIPTION,
   BTN_SUPPORT,
@@ -34,6 +35,8 @@ import {
   MSG_NOT_REGISTERED,
   MSG_SUPPORT,
   MSG_REMIND_ME_DONE,
+  MSG_NEWS_USAGE,
+  MSG_NEWS_DONE,
   MSG_SUBSCRIPTION_ERROR,
   MSG_WELCOME,
   MSG_PAID_PENDING,
@@ -134,7 +137,7 @@ export class TelegramBotService
 
   private async registerCommands(): Promise<void> {
     const publicCommands = [CMD_START, CMD_ME, CMD_SUPPORT];
-    const adminCommands = [...publicCommands, CMD_REMIND_ME, CMD_PAY_DEBUG, CMD_REMOVE, CMD_INVITE];
+    const adminCommands = [...publicCommands, CMD_REMIND_ME, CMD_PAY_DEBUG, CMD_REMOVE, CMD_INVITE, CMD_NEWS];
 
     await this.bot.telegram.setMyCommands(publicCommands);
 
@@ -469,6 +472,21 @@ export class TelegramBotService
       await ctx.reply(msgInviteCreated(code), { parse_mode: 'Markdown' });
     });
 
+    this.bot.command('news', async (ctx) => {
+      const tgUser = ctx.from;
+      this.logger.log(`/news from ${tgUser?.id} (@${tgUser?.username}), isAdmin=${this.isAdmin(tgUser?.id)}`);
+      if (!tgUser || !this.isAdmin(tgUser.id)) return;
+
+      const text = ctx.message.text.replace(/^\/news(?:@\w+)?\s*/i, '').trim();
+      if (!text) {
+        await ctx.reply(MSG_NEWS_USAGE);
+        return;
+      }
+
+      const { sent, failed } = await this.broadcastNews(text);
+      await ctx.reply(MSG_NEWS_DONE(sent, failed));
+    });
+
     this.bot.action('paid', (ctx) => this.handlePaid(ctx));
     this.bot.action(/^extend:(\d+)$/, (ctx) => this.handleExtend(ctx));
 
@@ -580,6 +598,30 @@ export class TelegramBotService
       this.logger.log(`message forwarded to support group topicId=${topicId} from tgId=${tgUser.id}`);
       await ctx.reply('✅ Сообщение отправлено! Ответим как можно скорее.');
     });
+  }
+
+  private async broadcastNews(text: string): Promise<{ sent: number; failed: number }> {
+    if (!this.bot) return { sent: 0, failed: 0 };
+
+    const users = (await this.userRepo.find()).filter((u) => u.telegramId);
+
+    this.logger.log(`broadcastNews: ${users.length} users`);
+
+    let sent = 0;
+    let failed = 0;
+    for (const user of users) {
+      if (!user.telegramId) continue;
+      try {
+        await this.bot.telegram.sendMessage(user.telegramId, text);
+        sent++;
+      } catch (err) {
+        failed++;
+        this.logger.warn(`broadcastNews: failed for tgId=${user.telegramId}`, err);
+      }
+    }
+
+    this.logger.log(`broadcastNews: done, sent=${sent} failed=${failed}`);
+    return { sent, failed };
   }
 
   @Cron('0 10 * * *')
