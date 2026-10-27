@@ -90,7 +90,7 @@ export class UserService {
         expireAt,
         trafficLimitBytes: TRAFFIC_LIMIT_BYTES,
         lastTrafficResetAt: new Date().toISOString(),
-        activeInternalSquads: ['a2704542-72f4-4ea8-82c7-f75ed90049f8'],
+        activeInternalSquads: ['bac57037-6577-4d3d-a0bb-786eb3805363'],
       }),
     });
     if (resp.statusCode !== 201) {
