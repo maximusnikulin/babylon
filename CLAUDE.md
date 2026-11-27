@@ -66,7 +66,7 @@ babylon/
 
 | Сервис                       | Образ                               | Порт              | Сеть        | Примечание                    |
 | ---------------------------- | ----------------------------------- | ----------------- | ----------- | ----------------------------- |
-| remnawave                    | remnawave/backend:2                 | 3000, 3001        | app-network | Backend панели                |
+| remnawave                    | remnawave/backend:2.7.4             | 3000, 3001        | app-network | Backend панели                |
 | remnawave-db                 | postgres:17.6                       | —                 | app-network | БД                            |
 | remnawave-redis              | valkey/valkey:8.1-alpine            | —                 | app-network | Кеш                           |
 | remnawave-nginx              | nginx:1.28                          | 443               | app-network | Proxy панели и подписок       |

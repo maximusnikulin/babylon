@@ -13,7 +13,7 @@ x-logging: &logging
 
 services:
   remnawave:
-    image: remnawave/backend:2
+    image: remnawave/backend:2.7.4
     container_name: remnawave
     hostname: remnawave
     <<: [*common, *logging]
